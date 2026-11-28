@@ -41,7 +41,7 @@ static partial class ValuePositions
         var schema = e.Schema;
         var m = schema.Model;
         var problems = new ConcurrentBag<string>();
-        long records = 0, values = 0, laid = 0, mutagen = 0, unreadByWalk = 0, unnoted = 0;
+        long records = 0, values = 0, laid = 0, mutagen = 0, unreadByWalk = 0, unnoted = 0, handRead = 0;
         var perType = new ConcurrentDictionary<string, (long Values, long Laid)>(StringComparer.Ordinal);
         // The types a hand-read layout of their own lays out or cuts, and those with a component or VMAD layout's values
         var sigs = m.HandLayouts.Where(h => h.Kind == "Record" && h.Sig is not ("TES4" or "CELL" or "NAVI")).Select(h => h.Sig!).ToHashSet(StringComparer.Ordinal);
@@ -72,6 +72,9 @@ static partial class ValuePositions
                     foreach (var v in pos.Positions)
                         if (v.Kind == ValuePositionKind.Value && v.SubrecordIndex >= 0)
                             (byPath.TryGetValue(v.Path, out var l) ? l : byPath[v.Path] = new()).Add(v);
+                    // A value Mutagen's hand-written code reads whole, noted as HandRead under its own path (a perk activity's
+                    // text, ATAV, since Mutagen fixes.29: GAPS S217): the walk's value is there when it is those bytes exactly
+                    bool HandReadThere(string path, int sub, int at, int end) => pos.Positions.Any(v => v.Kind == ValuePositionKind.HandRead && v.Path == path && v.SubrecordIndex == sub && v.Offset == at && v.Length == end - at);
                     string Where(int sub, int at, int end) => $"#{sub + 1} {raw.Subrecords[sub].Signature} {at}-{end}";
                     long n = 0, nl = 0;
                     // Every value the walk placed is where Mutagen read it
@@ -91,6 +94,7 @@ static partial class ValuePositions
                                 problems.Add($"{plugin} {t.Sig} {raw.FormId:X8}: the walk's {path} at {Where(w.Sub, w.At, w.End)} isn't Mutagen's entry there");
                             continue;
                         }
+                        if (!byPath.ContainsKey(path) && HandReadThere(path, w.Sub, w.At, w.End)) { Interlocked.Increment(ref handRead); continue; }
                         if (!byPath.TryGetValue(path, out var at))
                         {
                             var there = pos.Positions.Where(v => v.SubrecordIndex == w.Sub).Select(v => $"{v.Path} {v.Kind} {v.Offset}+{v.Length}").Take(4).ToList();
@@ -120,7 +124,7 @@ static partial class ValuePositions
         var list = problems.OrderBy(x => x, StringComparer.Ordinal).ToList();
         ctx.WriteReport("value-positions.txt", list.Prepend($"{list.Count} differences").Concat(perType.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key}: {k.Value.Values} values, {k.Value.Laid} from hand-read layouts")));
         Ctx.Check(list.Count == 0, $"{list.Count} differences between the byte value walk and Mutagen's value positions: {string.Join(" | ", list.Take(20))}");
-        return $"{records:N0} records of {perType.Count} types (Starfield.esm, kgcdoom.esm, sfta01.esm, darkstar.esm): {values:N0} values the walk placed ({laid:N0} from Mutagen's hand-read layouts), each where Mutagen's reader read it; of Mutagen's {mutagen:N0} values, every one the walk places was placed, {unreadByWalk:N0} under parts it says it doesn't read; {unnoted:N0} entries of lists whose entries Mutagen's positions don't note (S186) equal to Mutagen's object";
+        return $"{records:N0} records of {perType.Count} types (Starfield.esm, kgcdoom.esm, sfta01.esm, darkstar.esm): {values:N0} values the walk placed ({laid:N0} from Mutagen's hand-read layouts), each where Mutagen's reader read it; of Mutagen's {mutagen:N0} values, every one the walk places was placed, {unreadByWalk:N0} under parts it says it doesn't read; {unnoted:N0} entries of lists whose entries Mutagen's positions don't note (S186) equal to Mutagen's object; {handRead:N0} values Mutagen's hand-written code reads whole, at exactly the bytes it noted (a perk activity's text, S217)";
     }
 
     /// <summary>Whether Mutagen's object holds, at a path of list entries, the number the bytes store (a float by its bits).</summary>

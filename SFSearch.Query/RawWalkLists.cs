@@ -211,7 +211,7 @@ sealed partial class RawList
         /// encoding ("U8:speed"); any other is unread.</summary>
         public void Encoded(string path, FieldDef field, int subrecord, int at, int end, string layoutKind, string encoding)
         {
-            if (encoding is not ("speed" or "10min" or "/255" or "/1000" or "length")) { ((IRecordValueSink)this).Unread(path, "a value Mutagen's hand-written code works out from the bytes"); return; }
+            if (encoding is not ("speed" or "10min" or "/255" or "/1000" or "length" or "decimal")) { ((IRecordValueSink)this).Unread(path, "a value Mutagen's hand-written code works out from the bytes"); return; }
             LaidOut(path, field, subrecord, at, end, layoutKind + ":" + encoding);
         }
         bool Kept(string path)
@@ -599,6 +599,20 @@ sealed partial class RawList
                 if (laid == "U8:10min")
                     return f.Kind != "TimeOnly" || c.Kind != "TimeOnly" ? null
                         : (b, _) => b.Length != 1 || b[0] > 144 ? (false, null) : (true, DirectColumn.Plain(new TimeOnly().AddMinutes(b[0] * 10)));
+                // A FormID written as decimal digits in a text (a perk activity's ConfigurationLinks: the root "Stream"
+                // array of its ATAV JSON, as Mutagen's ActivityMixIn reads it, GAPS S217): the digits' number, read as the
+                // four bytes of that FormID would be
+                if (laid == "FormID:decimal")
+                {
+                    if (f.Kind != "FormLink" || c.Kind != "FormLink" || RawColumn.Entry(c, f, 0, 4, null) is not { } link) return null;
+                    return (b, p) =>
+                    {
+                        if (!uint.TryParse(b, NumberStyles.None, CultureInfo.InvariantCulture, out uint id)) return (false, null);
+                        Span<byte> four = stackalloc byte[4];
+                        BinaryPrimitives.WriteUInt32LittleEndian(four, id);
+                        return link.Read(four, true, p, out var x) == RawColumn.Outcome.Value ? (true, x) : (false, null);
+                    };
+                }
                 // The number of the bytes itself (the layout's encoding="length": a cell's and a placed object's
                 // NumTraversalFluffBytes, what is left of XTV2 after its last entry, as Mutagen's Parse counts it)
                 if (laid == "Bytes:length")

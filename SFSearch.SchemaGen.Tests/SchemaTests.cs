@@ -880,11 +880,19 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         Assert.Empty(fields.Where(r => r[3]!.Equals(r[4]) && PairMatcher.NameStrength((string)r[2]!) > PairMatcher.NameStrength((string)r[4]!))
             .Select(r => $"{r[0]}.{r[1]}"));
         var ownOverNonName = fields.Where(r => PairMatcher.IsNonName((string)r[4]!) && !PairMatcher.IsUnknownName((string)r[4]!) && !r[3]!.Equals(r[4])).ToList();
-        Assert.True(ownOverNonName.Count >= 219, $"{ownOverNonName.Count} fields with an xEdit non-name other than Unknown take their own name");
-        // The 215 conditions' FirstParameter: xEdit names the element, CTDA
+        // 219 until fixes.28. Since fixes.29, 154 conditions' parameters are a FormLink, not a FormLinkOrIndex (xEdit lets
+        // the alias and package-data flags apply only to a reference, actor or package): xEdit's pairs name their ".Link"
+        // part, which a FormLink doesn't have, so they carry no xEdit name (it was CTDA, the element's signature, a
+        // non-name) and keep their own, as below
+        Assert.True(ownOverNonName.Count >= 91, $"{ownOverNonName.Count} fields with an xEdit non-name other than Unknown take their own name");
+        // The conditions' FirstParameter that are still a FormLinkOrIndex (80 since fixes.29, 215 before): xEdit names the element, CTDA
         var ctda = fields.Where(r => (string)r[1]! == "FirstParameter" && (string)r[4]! == "CTDA").ToList();
-        Assert.True(ctda.Count >= 215, $"{ctda.Count} conditions' FirstParameter");
+        Assert.True(ctda.Count >= 80, $"{ctda.Count} conditions' FirstParameter");
         Assert.All(ctda, r => Assert.Equal("First Parameter", r[3]));
+        // ... and those that became a FormLink in fixes.29 keep the same readable name, with no xEdit name
+        var plain = fx.Sql("SELECT Readable, XEdit FROM ObjectFields WHERE Path = 'FirstParameter' AND Kind = 'FormLink'");
+        Assert.True(plain.Count >= 140, $"{plain.Count} conditions' FirstParameter that are a FormLink");
+        Assert.All(plain, r => Assert.Equal("First Parameter", r[0]));
         // 2. Per record type and path: the same, with the Mutagen name of the field the path names
         var pairs = fx.Sql("SELECT pn.Sig, pn.Path, pn.XEditPath, pn.Readable, f.Name FROM PairNames pn JOIN Fields f ON f.Sig = pn.Sig AND f.PlainPath = pn.Path GROUP BY pn.Sig, pn.Path");
         Assert.Empty(pairs.Where(r => (string)r[3]! == PairMatcher.LastName((string)r[2]!) && PairMatcher.NameStrength((string)r[4]!) > PairMatcher.NameStrength((string)r[3]!))
@@ -921,7 +929,9 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         Assert.Equal("Base Damage", PairMatcher.ReadableName("Base Damage", "Unknown"));
         // describe gives both names
         Assert.Contains("- Readable name: Sprint (Mutagen's name spaced out: xEdit calls it \"Unused\"", fx.Describe("MovementSpeeds.Sprint").Text);
-        Assert.Contains("- Readable name: First Parameter (Mutagen's name spaced out: xEdit calls it \"CTDA\"", fx.Describe("BiomeHasKeywordConditionData.FirstParameter").Text);
+        // A reference parameter (still a FormLinkOrIndex): xEdit's name; a keyword parameter (a FormLink since fixes.29): none
+        Assert.Contains("- Readable name: First Parameter (Mutagen's name spaced out: xEdit calls it \"CTDA\"", fx.Describe("GetDistanceConditionData.FirstParameter").Text);
+        Assert.Contains("- Readable name: First Parameter (Mutagen's name spaced out; no checked xEdit pair)", fx.Describe("BiomeHasKeywordConditionData.FirstParameter").Text);
         Assert.Contains("- Readable name: Unused (xEdit's name", fx.Describe("VendorValues.Unknown").Text);
     }
 
@@ -1352,7 +1362,8 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         var (exit, perk) = fx.Describe("PERK", "rank");
         Assert.Equal(0, exit);
         var rows = perk.Split('\n').Where(l => l.StartsWith("| ") && !l.StartsWith("| Path")).ToList();
-        Assert.StartsWith($"# Perk (PERK): {rows.Count} rows matching \"rank\" (635 paths: the ones that repeat are put together)\n", perk);
+        // 637 since fixes.29: a perk activity's ConfigurationLinks and its items (Ranks[*].Activities[*].ConfigurationLinks)
+        Assert.StartsWith($"# Perk (PERK): {rows.Count} rows matching \"rank\" (637 paths: the ones that repeat are put together)\n", perk);
         Assert.True(rows.Count <= 10, $"PERK rank gives {rows.Count} rows");
         // The field named so first; the one field in 14 kinds of perk effect is one row that says how to see each
         Assert.StartsWith("| Ranks[*].Effects[*]{*}.Rank | PRKE |", rows[0]);
@@ -1361,7 +1372,7 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         // What only sits inside Ranks is one row with its count, last
         Assert.Matches(@"^\| Ranks\[\*\]\.… \|  \| \d+ fields \|  \| inside Ranks\[\*\], which holds ""rank"" in its name: describe Perk\.Ranks\[\*\] lists them \|$", rows[^1]);
         // --all still spells out every path
-        Assert.StartsWith("# Perk (PERK): 635 fields matching \"rank\"\n", fx.Describe("PERK", "rank", all: true).Text);
+        Assert.StartsWith("# Perk (PERK): 637 fields matching \"rank\"\n", fx.Describe("PERK", "rank", all: true).Text);
 
         var (_, npc) = fx.Describe("NPC_", "flags");
         var npcRows = npc.Split('\n').Where(l => l.StartsWith("| ") && !l.StartsWith("| Path")).ToList();

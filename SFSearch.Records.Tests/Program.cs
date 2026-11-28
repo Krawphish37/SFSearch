@@ -46,6 +46,7 @@ var tests = new (string Name, Func<Ctx, string> Run)[]
     ("evidence-items", EvidenceItems.Run),
     ("link-positions", LinkPositions.Run),
     ("value-positions", ValuePositions.Run),
+    ("activity-links", ActivityLinks.Run),
     ("heavy-list", HeavyPart.List),
     ("heavy-part", HeavyPart.Run),
     ("unknown-field", Tests.UnknownField),

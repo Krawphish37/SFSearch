@@ -107,7 +107,7 @@ static class EvidenceItems
                 (r, b) => Text(reads, ((IConstructibleObjectGetter)r).Description, b)),
             // ---- F6r: conditions (CTDA, by Mutagen's condition reader)
             new("Starfield.esm", "00423B", "Conditions[0].Data.FirstParameter", "condition's function parameter (CTDA offset 12)", "CTDA", 12, 4,
-                (r, b) => Link(reads, ((IGetGlobalValueConditionDataGetter)((IConstructibleObjectGetter)r).Conditions![0].Data).FirstParameter.Link.FormKey)),
+                (r, b) => Link(reads, ((IGetGlobalValueConditionDataGetter)((IConstructibleObjectGetter)r).Conditions![0].Data).FirstParameter.FormKey)),
             new("Starfield.esm", "00423B", "Conditions[0].ComparisonValue", "condition's comparison value (CTDA offset 4)", "CTDA", 4, 4,
                 (r, b) => { float m = ((IConditionFloatGetter)((IConstructibleObjectGetter)r).Conditions![0]).ComparisonValue; return (F(b) == m, m.ToString("R", CultureInfo.InvariantCulture)); }),
             new("Starfield.esm", "00423B", "Conditions[0].Data.ParameterThree", "condition's parameter 3 (CTDA offset 28, a default)", "CTDA", 28, 4,
@@ -129,14 +129,14 @@ static class EvidenceItems
             new("Starfield.esm", "00B964", "Ranks[0].Effects[0].Modification", "an actor value modification (the function's number in DATA, layoutMap)", "DATA", 1, 1,
                 (r, b) => { var m = ((IPerkEntryPointModifyActorValueGetter)PerkEffect(r, 0)).Modification; return (b[0] == 14 && m == PerkEntryPointModifyActorValue.ModificationType.MultiplyOnePlusAVMult, m.ToString()); }),
             new("Starfield.esm", "0EA114", "Ranks[0].Effects[1].Conditions[1].Conditions[0].Data.FirstParameter", "condition inside a perk effect (PRKC CTDA)", "CTDA", 12, 4,
-                (r, b) => Link(reads, ((IHasKeywordConditionDataGetter)PerkEffect(r, 1).Conditions[1].Conditions[0].Data).FirstParameter.Link.FormKey)),
+                (r, b) => Link(reads, ((IHasKeywordConditionDataGetter)PerkEffect(r, 1).Conditions[1].Conditions[0].Data).FirstParameter.FormKey)),
             // ---- fixes.14: scene phases cut at their markers, the completion conditions between two NEXT (C183)
             new("Starfield.esm", "005636", "Phases[7].CompletionConditions[1].Data.RunOnType", "a scene phase's completion condition (between two NEXT, C183)", "CTDA", 20, 4,
                 (r, b) => { var m = ((ISceneGetter)r).Phases[7].CompletionConditions[1].Data.RunOnType; return (U32(b) == (uint)m, m.ToString()); }),
             new("Starfield.esm", "005636", "Phases[7].CompletionConditions[0].Data.FirstParameter", "a link in a scene phase's completion condition", "CTDA", 12, 4,
-                (r, b) => Link(reads, ((IIsSceneActionCompleteConditionDataGetter)((ISceneGetter)r).Phases[7].CompletionConditions[0].Data).FirstParameter.Link.FormKey)),
+                (r, b) => Link(reads, ((IIsSceneActionCompleteConditionDataGetter)((ISceneGetter)r).Phases[7].CompletionConditions[0].Data).FirstParameter.FormKey)),
             new("Starfield.esm", "005636", "Phases[6].StartConditions[0].Data.FirstParameter", "a scene phase's start condition (before the first NEXT)", "CTDA", 12, 4,
-                (r, b) => Link(reads, ((IGetGlobalValueConditionDataGetter)((ISceneGetter)r).Phases[6].StartConditions[0].Data).FirstParameter.Link.FormKey)),
+                (r, b) => Link(reads, ((IGetGlobalValueConditionDataGetter)((ISceneGetter)r).Phases[6].StartConditions[0].Data).FirstParameter.FormKey)),
             new("Starfield.esm", "000856", "Phases[2].Name", "a scene phase's name (phases cut at HNAM ... HNAM)", "NAM0", 0, 14,
                 (r, b) => { string m = ((ISceneGetter)r).Phases[2].Name!; return (System.Text.Encoding.UTF8.GetString(b).TrimEnd('\0') == m, m); }),
             // ---- fixes.14: Mutagen's hand-read layouts (HandReadLayouts.xml, C186), walked from the schema
@@ -611,7 +611,7 @@ static class EvidenceItems
         var topicData = new PackageDataTopic { Name = "Topic Input", TPIC = new byte[] { 1, 2, 3, 4 } };
         topicData.Topics.Add(new TopicReferenceSubtype { Subtype = new RecordType("EFGH") });
         pack.Data[0] = topicData;
-        pack.Data[1] = new PackageDataTarget { Name = "Odd Target", Type = PackageDataTarget.Types.SingleRef, Target = new PackageTargetUnknown { Type = 9, Data = 5 } };
+        pack.Data[1] = new PackageDataTarget { Name = "Odd Target", Type = PackageDataTarget.Types.SingleRef, Target = new PackageTargetUnknown { Type = 10, Data = 5 } };
         string madePath = Path.Combine(ctx.Folder("j66"), made.ModKey.FileName);
         var madeOrder = new LoadOrder<IModMasterStyledGetter>(new[] { new KeyedMasterStyle(made.ModKey, Mutagen.Bethesda.Plugins.MasterStyle.Full) });
         made.WriteToBinary(madePath, new BinaryWriteParameters { MasterFlagsLookup = madeOrder, ModKey = ModKeyOption.CorrectToPath });
@@ -630,9 +630,10 @@ static class EvidenceItems
         Item(me, mp, "Data[0].Value.TPIC", "TPIC", 0, 4, 0, (b, _) => (b.SequenceEqual(rTopic.TPIC!.Value.ToArray()), Convert.ToHexString(rTopic.TPIC!.Value.ToArray())));
         Item(me, mp, "Data[0].Value.Topics[0].Subtype", "PDTO", 4, 4, 0, (b, _) => (System.Text.Encoding.ASCII.GetString(b) == "EFGH", ((ITopicReferenceSubtypeGetter)rTopic.Topics[0]).Subtype.Type));
         var odd = (IPackageTargetUnknownGetter)((IPackageDataTargetGetter)rp.Data[1]).Target!;
-        // Since fixes.24 (C83): an unknown package target's Type at 0 of PTDA, its Data at 4
-        Check(odd.Type == 9, $"the made plugin's unknown package target has Type {odd.Type}, not 9");
-        Item(me, mp, "Data[1].Value.Target.Type", "PTDA", 0, 4, 0, (b, _) => (U32(b) == 9, "9"));
+        // Since fixes.24 (C83): an unknown package target's Type at 0 of PTDA, its Data at 4. Kind 10: since fixes.28,
+        // kinds 8 and 9 have classes of their own (xEdit's Ref Collection Alias and Scene Primary Actor)
+        Check(odd.Type == 10, $"the made plugin's unknown package target has Type {odd.Type}, not 10");
+        Item(me, mp, "Data[1].Value.Target.Type", "PTDA", 0, 4, 0, (b, _) => (U32(b) == 10, "10"));
         Item(me, mp, "Data[1].Value.Target.Data", "PTDA", 4, 4, 0, (b, _) => (U32(b) == 5, "5"));
         return n;
     }

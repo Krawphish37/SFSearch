@@ -799,6 +799,11 @@ internal sealed partial class ItemLocator
             if (!w[i] && groups[i].Own != null && groups[i].Kind is GroupKind.Single or GroupKind.StructObj or GroupKind.GenderedOne or GroupKind.ListArray)
                 for (int j = 0; j < groups.Count; j++)
                     if (j != i && w[j] && groups[j].Own == groups[i].Own) { keep[i] = true; break; }
+        // A perk activity's text is read when its links are: they are read from it (ActivityText, GAPS S217)
+        for (int i = 0; i < groups.Count; i++)
+            if (!keep[i] && IsActivityText(groups[i].Main))
+                for (int j = 0; j < groups.Count; j++)
+                    if (w[j] && IsActivityLinks(groups[j].Main)) { keep[i] = true; break; }
         // A block's state that the block's walk tells (its breaks have no offsets): asked for, its block is walked
         foreach (var d in DerivedStates(_m, obj))
             if (d.Sig != null && d.Breaks == null && d.After != null && _want!(place.Length == 0 ? d.Def.Name : place + "." + d.Def.Name) && SchemaModel.MapSig(map, d.Sig) is { } stateSig)
@@ -1273,6 +1278,8 @@ internal sealed partial class ItemLocator
                     // PerkEffects, InCustom, Other: Mutagen's hand-written code reads them; the hand-read layouts give theirs,
                     // and a list or object the type's layout cuts into runs is given by its runs
                     default:
+                        // A perk activity's links: read with its text (ActivityText, in the text's subrecord block)
+                        if (IsActivityLinks(g.Main)) break;
                         if (_values != null && _cuts != null && (_cuts.Contains(General(PathOf(prefix, g.Name)) + "[*]") || _cuts.Contains(General(PathOf(prefix, g.Name))))) break;
                         // A field of the record that its own hand-read layout lays out, in a record where the layout's
                         // walk came to none of it and followed the bytes all the way (a region with no RDAT block of
@@ -1319,6 +1326,14 @@ internal sealed partial class ItemLocator
         for (int i = 0; i < block.Count; i++)
         {
             var f = block[i].Main;
+            // A perk activity's text, and the FormIDs written in it (GAPS S217)
+            if (IsActivityText(f))
+            {
+                ActivityText(x, content, f, prefix);
+                p = content.Length;
+                last = f.Name;
+                continue;
+            }
             // A link Mutagen's hand-written code reads at the place the record XML's layout attributes give (a package's
             // template in PKCU at 4)
             if (LaidOutLink(f) is int lo)
@@ -1885,6 +1900,85 @@ internal sealed partial class ItemLocator
         return p;
     }
 
+    /// <summary>
+    /// A perk activity's text (Activity.Configuration, ATAV): the text as stored (a value walk gets the whole subrecord,
+    /// as for any plain text), and ConfigurationLinks, the FormIDs of the text's root "Stream" array written as decimal
+    /// digits, found as Mutagen's ActivityMixIn.FindStream finds them (GAPS S217). Such a link has no four bytes of its
+    /// own: it is given with no place (-1, as a bulky reader's), and a value walk gets its digits with the encoding
+    /// "decimal" (a sink that doesn't know it leaves the entry unread). Mutagen parses the text it decoded with the
+    /// plugin's non-translated encoding, as UTF-8 again: the same bytes when the text is plain ASCII; otherwise the links
+    /// come from that text and the entries' values are left unread.
+    /// </summary>
+    void ActivityText(int x, ReadOnlySpan<byte> content, FieldDef f, string prefix)
+    {
+        Value(x, content, 0, f, PathOf(prefix, f.Name));
+        // The text Mutagen reads: up to its first zero (BinaryStringUtility.ToZString)
+        int zero = content.IndexOf((byte)0);
+        var text = zero < 0 ? content : content[..zero];
+        string links = PathOf(prefix, "ConfigurationLinks");
+        bool ascii = text.IndexOfAnyInRange((byte)0x80, (byte)0xFF) < 0;
+        var stream = ascii ? ActivityStream(text)
+            : ActivityStream(System.Text.Encoding.UTF8.GetBytes(Mutagen.Bethesda.Plugins.Meta.GameConstants.Starfield.Encodings.NonTranslated.GetString(text)));
+        var item = _values == null ? null : _m.Objects["Activity"].Fields.FirstOrDefault(d => d.Path == "ConfigurationLinks[*]");
+        if (_values != null && (!ascii || item == null)) Unread(links, ascii ? "a perk activity's links, which the schema names otherwise" : "a perk activity's text that isn't plain ASCII: Mutagen finds its FormIDs in the text it decoded, not at their bytes");
+        long k = 0;
+        foreach (var (at, length, raw) in stream)
+        {
+            _link!(links + "[*]", raw, x, -1);
+            if (_values != null && ascii && item != null) _values.Encoded(Each(links, k++), item, x, at, at + length, "FormID", "decimal");
+        }
+    }
+
+    /// <summary>A perk activity's text (Activity.Configuration, ATAV), which Mutagen's hand-written code reads since
+    /// 0.55.0-fixes.29 (ActivityBinaryCreateTranslation.FillBinaryConfigurationCustom): the walk reads it as stored, and
+    /// its links from it (<see cref="ActivityText"/>, GAPS S217).</summary>
+    static bool IsActivityText(FieldDef f) => f.Custom && f.Kind == "String" && f.Subrecord == "ATAV" && f.Name == "Configuration";
+
+    /// <summary>The list Mutagen fills from a perk activity's text: ConfigurationLinks, the FormIDs of its root "Stream"
+    /// array (read with the text, <see cref="ActivityText"/>).</summary>
+    static bool IsActivityLinks(FieldDef f) => f.Custom && f.Name == "ConfigurationLinks" && f.FilledBy == "Configuration";
+
+    /// <summary>The entries of a perk activity text's root "Stream" array, as Mutagen's ActivityMixIn.FindStream reads
+    /// them (Mutagen 0.55.0-fixes.29): where each one's digits stand in <paramref name="utf8"/>, and their number. None
+    /// when the text has no such array or isn't JSON, or when an entry isn't a whole number (the array isn't FormIDs).</summary>
+    internal static List<(int At, int Length, uint Raw)> ActivityStream(ReadOnlySpan<byte> utf8)
+    {
+        var ret = new List<(int, int, uint)>();
+        if (utf8.IndexOf("\"Stream\""u8) < 0) return ret;
+        try
+        {
+            var reader = new System.Text.Json.Utf8JsonReader(utf8, new System.Text.Json.JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = System.Text.Json.JsonCommentHandling.Skip });
+            bool inStream = false;
+            while (reader.Read())
+            {
+                if (!inStream)
+                {
+                    if (reader.TokenType == System.Text.Json.JsonTokenType.PropertyName && reader.CurrentDepth == 1 && reader.ValueTextEquals("Stream"u8))
+                    {
+                        if (!reader.Read() || reader.TokenType != System.Text.Json.JsonTokenType.StartArray) return new();
+                        inStream = true;
+                    }
+                    continue;
+                }
+                if (reader.TokenType == System.Text.Json.JsonTokenType.EndArray && reader.CurrentDepth == 1) return ret;
+                switch (reader.TokenType)
+                {
+                    case System.Text.Json.JsonTokenType.String when !reader.ValueIsEscaped && uint.TryParse(reader.ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out uint s):
+                        ret.Add((checked((int)reader.TokenStartIndex + 1), reader.ValueSpan.Length, s));
+                        break;
+                    case System.Text.Json.JsonTokenType.Number when uint.TryParse(reader.ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out uint n):
+                        ret.Add((checked((int)reader.TokenStartIndex), reader.ValueSpan.Length, n));
+                        break;
+                    default:
+                        // Not a FormID: the array isn't what Mutagen (and xEdit) read, so no link is made from it
+                        return new();
+                }
+            }
+        }
+        catch (System.Text.Json.JsonException) { }
+        return new();
+    }
+
     /// <summary>A reflection (REFL and its kin): the whole subrecord is the blob, and its FormLinks are the FormIDs
     /// Mutagen's ReflectionData.FindFormIds finds in it, in order (ReflectionBinaryCreateTranslation.CustomBinaryEndImport).
     /// A value walk gets both: Data, the subrecord whole, and each of FormLinks at its place in it.</summary>
@@ -2305,6 +2399,8 @@ internal sealed partial class ItemLocator
                                 Mark(reach, path + half.Item2 + "[*]", null);
                         break;
                     default:
+                        // A perk activity's links, read with its text (ActivityText, GAPS S217): each entry in a value walk too
+                        if (IsActivityLinks(g.Main)) { Mark(reach, path + "[*]", null); break; }
                         if (_staticAll && PickedBySubrecord(g.Main) != null && Groups(obj, map).Count(o => o.Main.Subrecord == g.Main.Subrecord && !NoBytes(o.Main)) == 1)
                         {
                             foreach (var t in TargetsOf(g.Main.RefObject!)) StaticStruct(t.Name, g.Main.SigMap ?? map, path + t.Marker, reach, null, depth, stack);
@@ -2350,7 +2446,7 @@ internal sealed partial class ItemLocator
     /// <summary>Why the walk can't step over a field to the ones after it in its subrecord; null when it can.</summary>
     string? Unfollowed(FieldDef f)
     {
-        if (LaidOutLink(f) != null || Placed(f) || f.Custom && Selectable(f)) return null;
+        if (LaidOutLink(f) != null || Placed(f) || f.Custom && Selectable(f) || IsActivityText(f)) return null;
         if (f.Kind == "CustomLogic" || f.Custom) return "is read by hand-written code";
         if (f.Kind is "Dictionary" or "Array2D" && f.Size == null) return $"is a {f.Kind}";
         if (f.Kind == "Object" && f.RefObject is { } ro && TargetsOf(ro).Count > 1 && f.SelectedBy != "here:Int32") return "has a kind the bytes don't tell";
@@ -2360,7 +2456,8 @@ internal sealed partial class ItemLocator
     void StaticField(Group g, FieldDef f, string? map, string prefix, Dictionary<string, string?> reach, string? stop, int depth, HashSet<string> stack)
     {
         string path = PathOf(prefix, f.Name);
-        string? why = stop ?? ((f.Kind == "CustomLogic" || f.Custom) && LaidOutLink(f) == null && !Placed(f) && !Selectable(f) && !(_staticInRun && f.Custom && RunGenerated(f)) && !(_staticAll && (StoredWhole(f) != null || StoredEncoded(f) != null || StoredRule(f) != null || Thousandths(f))) ? "read by Mutagen's hand-written code" : null);
+        // (a perk activity's text is read as stored, by ActivityText, GAPS S217)
+        string? why = stop ?? ((f.Kind == "CustomLogic" || f.Custom) && !IsActivityText(f) && LaidOutLink(f) == null && !Placed(f) && !Selectable(f) && !(_staticInRun && f.Custom && RunGenerated(f)) && !(_staticAll && (StoredWhole(f) != null || StoredEncoded(f) != null || StoredRule(f) != null || Thousandths(f))) ? "read by Mutagen's hand-written code" : null);
         // An object whose kind a subrecord of its object picks (a bone modifier's Data, a colour record's): each kind by
         // its generated reader, from the field's own subrecord (LinkObject)
         if (_staticAll && stop == null && PickedBySubrecord(f) != null)

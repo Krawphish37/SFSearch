@@ -15,7 +15,7 @@ dotnet test SFSearch.SchemaGen.Tests -c Release
 
 The build compiles `schemagen` and then runs it. `schema.db` lands beside the program (`bin\Release\net10.0\schema.db`, about 5 MB, 3 seconds). The build also rewrites `reports\unmatched-pairs.tsv`.
 
-It needs Mutagen 0.55.0-fixes.29 (`MutagenVersion` in the project file), restored like the other projects' packages (the repo's `nuget.config` and `packages\`). Mutagen's record definitions are read from that restored package (they ship in it since fixes.14, C182): the repo keeps no copy.
+It needs Mutagen 0.55.0-fixes.30 (`MutagenVersion` in the project file), restored like the other projects' packages (the repo's `nuget.config` and `packages\`). Mutagen's record definitions are read from that restored package (they ship in it since fixes.14, C182): the repo keeps no copy.
 
 ## What goes in
 | Input | Where | Gives |
@@ -23,7 +23,7 @@ It needs Mutagen 0.55.0-fixes.29 (`MutagenVersion` in the project file), restore
 | Mutagen's record definitions (Loqui XML) | the restored package, `%UserProfile%\.nuget\packages\mutagen.bethesda.starfield\<version>\loqui\Mutagen.Bethesda.Starfield\Records\`; version and commit from the package's nuspec | every object and its fields |
 | Mutagen's hand-read layouts | the same package, `loqui\Mutagen.Bethesda.Starfield\Layouts\HandReadLayouts.xml` (C186) | the byte places of fields Mutagen reads by hand |
 | The compiled Mutagen package | NuGet | a check that every field exists, enum members, "may be absent" |
-| xEdit's name for each field | `inputs\xedit-pairs-2026-11-15.tsv` | readable names, a check on the signatures |
+| xEdit's name for each field | `inputs\xedit-pairs-2026-11-29.tsv` | readable names, a check on the signatures |
 | Evidence for unknown fields | `inputs\unknown-fields-r4-2026-11-10.tsv` | what is known about fields still unnamed |
 | Units and remarks | `annotations.tsv`, kept by hand | units |
 | The Creation Kit's names | `inputs\ck-names-1.16.244.0.tsv` (made by `schemagen ck-import` from the CK's reflection dump) | display names, tooltips, ranges, Hidden and Deprecated flags of the engine's reflected classes, fields and enum members, with each class's base, fields (order, type) and each enum's members (order, value) |
@@ -38,7 +38,7 @@ It writes `inputs\ck-names-<the new CK version>.tsv` and names an older file sti
 
 The two files in `inputs\` are copies made by `schemagen import <inventory> <inputs folder> [--date yyyy-mm-dd]` from the coverage project's inventory folder. Example values with record names are left out. The import reads one `xedit-<type>-<date>` folder per record type: an older export left beside the current one (`xedit-npc-…` beside `xedit-npc_-…`, a `-sample` folder beside the full export) is left out and named. The pairs file is named by the day the pairs were made (`--date` when the folders were rerun after the date in their names).
 
-**The plugin header (TES4)** has a folder of its own, `xedit-tes4-2026-11-15` (GAPS S90): SF1Edit exported the header of every plugin in Data and xecmp's TES4 mode paired it with Mutagen's `ModHeader` of each plugin. Its 20 rows are in `xedit-pairs-2026-11-15.tsv`; the folder has to be in the inventory for a later import to keep them.
+**The plugin header (TES4)** has a folder of its own, `xedit-tes4-2026-11-15` (GAPS S90): SF1Edit exported the header of every plugin in Data and xecmp's TES4 mode paired it with Mutagen's `ModHeader` of each plugin. Its 20 rows are in `xedit-pairs-2026-11-29.tsv`; the folder has to be in the inventory for a later import to keep them.
 
 **Every record's header** (J73, GAPS S97): xecmp pairs xEdit's `\Record Header\...` in every record type now, as it did for TES4: FormID with `FormKey`, Version Control Info 1 with `VersionControl`, Form Version with `FormVersion`, Version Control Info 2 with `Version2` (the version-control bytes read as the little-endian numbers Mutagen reads), Record Flags with `MajorRecordFlagsRaw` where xEdit shows it whole (no flag set), and each flag by its name with the record type's `MajorFlags` or `StarfieldMajorRecordFlags`. They come in through the pairs file like every other pair.
 

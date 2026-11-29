@@ -123,7 +123,6 @@ ACHR	XLRT	\XLRT - Location Ref Type\Ref #*	LocationRefTypes[*]	value	2195	2195	0
 ACHR	XHLT	\XHLT - Health %	Health	order only (xEdit value never changes)	1	1	0	
 ACHR	XESP	\XESP - Enable State Parent\Reference	EnableParent.Reference	value	1225	1225	0	
 ACHR	XESP	\XESP - Enable State Parent\Flags\Set Enable State to Opposite of Parent	EnableParent.Flags.SetEnableStateToOppositeOfParent	name + values agree	90	90	0	
-ACHR	XESP	\XESP - Enable State Parent\Flags	EnableParent.FlagsUnknown@00:u8	order + set on the same records	1135	1135	0	
 ACHR	DATA	\DATA - Position/Rotation\Position\X	Position.X	value	9530	9530	0	
 ACHR	DATA	\DATA - Position/Rotation\Position\Y	Position.Y	value	9530	9530	0	
 ACHR	DATA	\DATA - Position/Rotation\Position\Z	Position.Z	value	9530	9530	0	
@@ -215,7 +214,6 @@ ACTI	XFLG	\Model\XFLG - Flags\Support Model Only Swap	Model.Flags.HasFirstPerson
 ACTI	DEST	\Destructible\DEST - Header\Health	Destructible.Data.Health	value	93	93	0	
 ACTI	DEST	\Destructible\DEST - Header\Stage Count	Destructible.Data.DESTCount	value	93	93	0	
 ACTI	DEST	\Destructible\DEST - Header\Flags\Resist All Except	Destructible.Data.Flags.ResistAllExcept	name + values agree	2	2	0	
-ACTI	DEST	\Destructible\DEST - Header\Flags	Destructible.Data.Unknown	order + set on the same records	91	91	0	
 ACTI	DSDL	\Destructible\DSDL - Secondary Damage List	Destructible.SecondaryDamageList	order only (xEdit value never changes)	1	1	0	
 ACTI	DSTD	\Destructible\Stages\Stage\DSTD - Data\Health %	Destructible.Stages[*].HealthPercent	value	85	85	0	
 ACTI	DSTD	\Destructible\Stages\Stage\DSTD - Data\Index	Destructible.Stages[*].Index	name + values agree	85	85	0	
@@ -848,7 +846,6 @@ AVIF	FULL	\FULL - Name	Name	value	178	178	0
 AVIF	ANAM	\ANAM - Abbreviation	Abbreviation	value	61	61	0	
 AVIF	NLDT	\NLDT - Context Notes	ContextNotes	value	290	290	0	
 AVIF	NAM0	\NAM0 - Default Value	DefaultValue	value	1107	1107	0	
-AVIF	AVFL	\AVFL - Flags\Unknown 6	Flags.Unknown6	name + values agree	7	7	0	
 AVIF	AVFL	\AVFL - Flags\Minimum 1	Flags.MinimumOne	name + values agree	7	7	0	
 AVIF	AVFL	\AVFL - Flags\Uses Enum	Flags.UsesEnum	name only (xEdit value never changes)	1	1	0	
 AVIF	AVFL	\AVFL - Flags\Don't allow Script edits	Flags.DoNotAllowScriptEdits	order only (xEdit value never changes)	1	1	0	
@@ -859,7 +856,7 @@ AVIF	AVFL	\AVFL - Flags\Is Permanant AV Cached	Flags.IsPermanentAvCached	order +
 AVIF	AVFL	\AVFL - Flags\Default to 100.0	Flags.DefaultToOneHundred	name + values agree	20	20	0	
 AVIF	AVFL	\AVFL - Flags\Unknown 13	Flags.Unknown13	name + values agree	82	82	0	
 AVIF	AVFL	\AVFL - Flags\Contains List	Flags.ContainsList	name + values agree	15	15	0	
-AVIF	AVFL	\AVFL - Flags\Unknown 16	Flags.Unknown16	name only (xEdit value never changes)	1	1	0	
+AVIF	AVFL	\AVFL - Flags\Unknown 16	Flags.Unknown16	order only (xEdit value never changes)	1	1	0	
 AVIF	AVFL	\AVFL - Flags\Default to 1.0	Flags.DefaultToOne	name + values agree	63	63	0	
 AVIF	AVFL	\AVFL - Flags\Multiply By 100	Flags.MultiplyByOneHundred	name + values agree	7	7	0	
 AVIF	AVFL	\AVFL - Flags\Percentage	Flags.Percentage	name + values agree	24	24	0	
@@ -1228,7 +1225,7 @@ CAMS	DATA	\DATA - Data\Flags\Rotation Follows Target	Flags.RotationFollowsTarget
 CAMS	DATA	\DATA - Data\Flags\Don't Follow Bone	Flags.DoNotFollowBone	order + set on the same records	258	258	0	
 CAMS	DATA	\DATA - Data\Flags\First Person Camera	Flags.FirstPersonCamera	name + values agree	10	10	0	
 CAMS	DATA	\DATA - Data\Flags\Start At Time Zero	Flags.StartAtTimeZero	name + values agree	167	167	0	
-CAMS	DATA	\DATA - Data\Flags\Unknown 10	Flags.Unknown10	name only (xEdit value never changes)	1	1	0	
+CAMS	DATA	\DATA - Data\Flags\Unknown 10	Flags.Unknown10	order only (xEdit value never changes)	1	1	0	
 CAMS	DATA	\DATA - Data\Flags\Selectable Scene Camera	Flags.SelectableSceneCamera	name + values agree	151	151	0	
 CAMS	DATA	\DATA - Data\Flags\Free Cam	Flags.FreeCamera	order + set on the same records	68	68	0	
 CAMS	DATA	\DATA - Data\Time Multipliers\Player	TimeMultiplierPlayer	order + values agree	272	272	0	
@@ -1959,7 +1956,7 @@ EFSH	DNAM	\DNAM - Data\Sounds\Event Set\Condition	Sounds.ConditionForm	order onl
 EFSH	DNAM	\DNAM - Data\Sounds\Form Only\Start Form	Sounds.EventForm	order only (xEdit value never changes)	47	47	0	
 EFSH	DNAM	\DNAM - Data\Bone Depth	BoneDepth	value	47	47	0	
 EFSH	DNAM	\DNAM - Data\Flags\Membrane Shader Off	Flags.MembraneShaderOff	name only (xEdit value never changes)	1	1	0	
-EFSH	DNAM	\DNAM - Data\Flags\Unknown 3	Flags.Unknown3	name only (xEdit value never changes)	47	47	0	
+EFSH	DNAM	\DNAM - Data\Flags\Unknown 3	Flags.Unknown3	order only (xEdit value never changes)	47	47	0	
 EFSH	DNAM	\DNAM - Data\Flags\Dither Shields	Flags.DitherShields	name + values agree	3	3	0	
 EFSH	MODL	\Model\MODL - Model FileName	Model.File.GivenPath	value	27	27	0	
 EFSH	FLLD	\Model\FLLD - Light Layer\Default Light Layer	Model.LightLayer.Default	order only (xEdit value never changes)	47	47	0	
@@ -2553,7 +2550,6 @@ GBFM	DEST	\Base Form Components\Component\Component Data - Destructible\Destruct
 GBFM	DSTD	\Base Form Components\Component\Component Data - Destructible\Destructible\Stages\Stage\DSTD - Data\Health %	Components[*].Destructible.Stages[*].HealthPercent	order + values agree	1641	1641	0	
 GBFM	DSTD	\Base Form Components\Component\Component Data - Destructible\Destructible\Stages\Stage\DSTD - Data\Index	Components[*].Destructible.Stages[*].Index	name + values agree	1641	1641	0	
 GBFM	DSTD	\Base Form Components\Component\Component Data - Destructible\Destructible\Stages\Stage\DSTD - Data\Model Damage Stage	Components[*].Destructible.Stages[*].ModelDamageStage	name + values agree	1641	1641	0	
-GBFM	DSTD	\Base Form Components\Component\Component Data - Destructible\Destructible\Stages\Stage\DSTD - Data\Flags	Components[*].Destructible.Stages[*].DSTDDataTypeState	name + values agree	131	131	0	
 GBFM	DSTD	\Base Form Components\Component\Component Data - Destructible\Destructible\Stages\Stage\DSTD - Data\Flags\Destroy	Components[*].Destructible.Stages[*].Flags.Destroy	name + values agree	1510	1510	0	
 GBFM	DSTD	\Base Form Components\Component\Component Data - Destructible\Destructible\Stages\Stage\DSTD - Data\Flags\Fallback: Spawn At Bounds Center	Components[*].Destructible.Stages[*].Flags.FallbackSpawnAtBoundsCenter	name + values agree	4	4	0	
 GBFM	DSTD	\Base Form Components\Component\Component Data - Destructible\Destructible\Stages\Stage\DSTD - Data\Self Damage per Second	Components[*].Destructible.Stages[*].SelfDamagePerSecond	value	1641	1641	0	
@@ -2854,7 +2850,6 @@ INFO	ENAM	\ENAM - Response flags\Flags\Player Address	Flags.Flags.PlayerAddress	
 INFO	ENAM	\ENAM - Response flags\Flags\Can Move While Greeting	Flags.Flags.CanMoveWhileGreeting	name + values agree	327	327	0	
 INFO	ENAM	\ENAM - Response flags\Flags\Random End	Flags.Flags.RandomEnd	name + values agree	144	144	0	
 INFO	ENAM	\ENAM - Response flags\Flags\Requires Player Activation	Flags.Flags.RequiresPlayerActivation	name only (xEdit value never changes)	2071	2071	0	
-INFO	ENAM	\ENAM - Response flags\Flags\Force All Children Random	Flags.Flags.Unknown9	order + set on the same records	7173	7173	0	
 INFO	ENAM	\ENAM - Response flags\Reset Hours	Flags.ResetHours	value	126347	125905	442	
 INFO	TRDA	\Responses\Response\TRDA - Response Data\Emotion	Responses[*].Emotion	order + values agree	113373	63099	50274	
 INFO	TRDA	\Responses\Response\TRDA - Response Data\WEM File	Responses[*].WEMFile	order + values translate 1:1	113373	901	112472	0085d372=8770418 (1); 0078a9f1=7907825 (1); 0032bc0f=3324943 (1); 0095bbb8=9812920 (1); 00b88b85=12094341 (1); 0093b40d=9679885 (1); 003f335a=4141914 (1); 00c0dc4e=12639310 (1)
@@ -3975,7 +3970,6 @@ MSTT	DEST	\Destructible\DEST - Header\Health	Destructible.Data.Health	value	112	
 MSTT	DEST	\Destructible\DEST - Header\Stage Count	Destructible.Data.DESTCount	value	112	112	0	
 MSTT	DEST	\Destructible\DEST - Header\Flags\VATS Targetable	Destructible.Data.Flags.VATSTargetable	name only (xEdit value never changes)	1	1	0	
 MSTT	DEST	\Destructible\DEST - Header\Flags\Resist All Except	Destructible.Data.Flags.ResistAllExcept	name + values agree	2	2	0	
-MSTT	DEST	\Destructible\DEST - Header\Flags	Destructible.Data.Unknown	order + set on the same records	109	109	0	
 MSTT	DAMC	\Destructible\DAMC - Resistances\Resistance\Damage Type	Destructible.Resistances[*].DamageType	value	3	3	0	
 MSTT	DAMC	\Destructible\DAMC - Resistances\Resistance\Value	Destructible.Resistances[*].Value	name + values agree	3	3	0	
 MSTT	DAMC	\Destructible\DAMC - Resistances\Resistance\Curve Table	Destructible.Resistances[*].CurveTable	name + values agree	3	3	0	
@@ -4561,11 +4555,9 @@ PACK	PKDT	\PKDT - Pack Data\General Flags\Preferred Speed	Flags.PreferredSpeed	n
 PACK	PKDT	\PKDT - Pack Data\General Flags\Always Sneak	Flags.AlwaysSneak	name + values agree	5	5	0	
 PACK	PKDT	\PKDT - Pack Data\General Flags\Disable Headtracking	Flags.DisableHeadtracking	name only (xEdit value never changes)	1	1	0	
 PACK	PKDT	\PKDT - Pack Data\General Flags\Group Package	Flags.GroupPackage	name + values agree	74	74	0	
-PACK	PKDT	\PKDT - Pack Data\General Flags	InterruptFlagsUnknown@01:u8	name + values agree	2268	2268	0	
 PACK	PKDT	\PKDT - Pack Data\Type	Type	value	3548	3548	0	
 PACK	PKDT	\PKDT - Pack Data\Interrupt Override	InterruptOverride	value	3548	3548	0	
 PACK	PKDT	\PKDT - Pack Data\Preferred Speed	PreferredSpeed	value	3548	3548	0	
-PACK	PKDT	\PKDT - Pack Data\Interrupt Flags	InterruptFlagsUnknown@00:u8	name only (xEdit value never changes)	186	186	0	
 PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Hellos to player	InterruptFlags.HellosToPlayer	name + values agree	2156	2156	0	
 PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Random conversations	InterruptFlags.RandomConversations	name + values agree	2001	2001	0	
 PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Observe combat behavior	InterruptFlags.ObserveCombatBehavior	name + values agree	2634	2634	0	
@@ -4578,10 +4570,10 @@ PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Unknown 9	InterruptFlags.Unknown8	or
 PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\World Interactions	InterruptFlags.WorldInteractions	name + values agree	2421	2421	0	
 PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Off For Important Scene	InterruptFlags.OffForImportantScene	name + values agree	2314	2314	0	
 PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\React To Warn	InterruptFlags.ReactToWarn	name + values agree	2624	2624	0	
-PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Unknown 13	InterruptFlags.Unknown13	name + values agree	2655	2655	0	
-PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Unknown 14	InterruptFlags.Unknown14	name + values agree	2655	2655	0	
-PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Unknown 15	InterruptFlags.Unknown15	name + values agree	2655	2655	0	
-PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Unknown 16	InterruptFlags.Unknown12	name + values agree	2655	2655	0	
+PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Unknown 13	InterruptFlags.Unknown12	order + set on the same records	2655	2655	0	
+PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Unknown 14	InterruptFlags.Unknown13	order + set on the same records	2655	2655	0	
+PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Unknown 15	InterruptFlags.Unknown14	order + set on the same records	2655	2655	0	
+PACK	PKDT	\PKDT - Pack Data\Interrupt Flags\Unknown 16	InterruptFlags.Unknown15	order + set on the same records	2655	2655	0	
 PACK	PSDT	\PSDT - Schedule\Day of week	ScheduleDayOfWeek	value	3548	3548	0	
 PACK	PSDT	\PSDT - Schedule\Hour	ScheduleHour	order + values translate 1:1	3548	234	3314	any=-1 (3314); 20=20 (31); 8=8 (22); 22=22 (21); 0=0 (19); 18=18 (19); 12=12 (18); 9=9 (14)
 PACK	PSDT	\PSDT - Schedule\Minute	ScheduleMinute	order + values translate 1:1	3548	70	3478	any=-1 (3478); 0=0 (52); 30=30 (7); 15=15 (4); 45=45 (3); 50=50 (2); 5=5 (1); 10=10 (1)
@@ -5020,19 +5012,6 @@ PKIN	PRPS	\PRPS - Properties\Property\Actor Value	Properties[*].ActorValue	value
 PKIN	PRPS	\PRPS - Properties\Property\Value	Properties[*].Value	value	79	79	0	
 PKIN	PRPS	\PRPS - Properties\Property\Curve Table	Properties[*].CurveTable	name + values agree	79	79	0	
 PKIN	FNAM	\FNAM - Flags\Override Dirtiness	Flags.OverrideDirtiness	name + values agree	226	226	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 7	Flags.Unknown7	name only (xEdit value never changes)	1	1	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 8	Flags.Unknown8	name only (xEdit value never changes)	1	1	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 10	Flags.Unknown10	name only (xEdit value never changes)	1	1	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 12	Flags.Unknown12	name only (xEdit value never changes)	1	1	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 13	Flags.Unknown13	name only (xEdit value never changes)	1	1	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 16	Flags.Unknown16	name only (xEdit value never changes)	1	1	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 17	Flags.Unknown17	name only (xEdit value never changes)	1	1	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 18	Flags.Unknown18	name only (xEdit value never changes)	1	1	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 19	Flags.Unknown19	name only (xEdit value never changes)	1	1	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 21	Flags.Unknown21	name only (xEdit value never changes)	1	1	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 27	Flags.Unknown27	name only (xEdit value never changes)	1	1	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 28	Flags.Unknown28	name only (xEdit value never changes)	1	1	0	
-PKIN	FNAM	\FNAM - Flags\Unknown 30	Flags.Unknown30	name only (xEdit value never changes)	1	1	0	
 PKIN	FNAM	\FNAM - Flags\One Motion	Flags.OneMotion	name + values agree	94	94	0	
 PKIN	KSIZ	\Keywords\KSIZ - Keyword Count	Keywords#count	value	2254	2254	0	
 PKIN	KWDA	\Keywords\KWDA - Keywords\Keyword	Keywords[*]	value	2254	2254	0	
@@ -5933,7 +5912,6 @@ REFR	XLOC	\XLOC - Lock Data\Unused	Lock.LevelUnknown@00:u8	order + values transl
 REFR	XLOC	\XLOC - Lock Data\Key	Lock.Key	value	372	372	0	
 REFR	XLOC	\XLOC - Lock Data\Flags\Unknown 0	Lock.Flags.Unknown0	name + values agree	278	278	0	
 REFR	XLOC	\XLOC - Lock Data\Flags\Leveled Lock	Lock.Flags.LeveledLock	name + values agree	4	4	0	
-REFR	XLOC	\XLOC - Lock Data\Flags	Lock.FlagsUnknown@00:u8	order + set on the same records	94	94	0	
 REFR	XLOC	\XLOC - Lock Data\Unknown	Lock.Unknown	value	372	344	28	0=0 (220); 7=7 (51); 8=8 (28); 1=1 (7); 2345684863=-1949282433 (1); 2546579589=-1748387707 (1); 863555016=863555016 (1); 3260106411=-1034860885 (1)
 REFR	XACT	\XACT - Action Flag\Use Default	Action.UseDefault	name + values agree	316	316	0	
 REFR	XACT	\XACT - Action Flag\Open	Action.Open	name + values agree	316	316	0	
@@ -5996,7 +5974,6 @@ REFR	XCOL	\XCOL - Collision\Collision Layer	Collision.CollisionLayer	value	319	3
 REFR	XCOL	\XCOL - Collision\Unknown	Collision.MaterialType	value	319	319	0	
 REFR	XESP	\XESP - Enable State Parent\Reference	EnableParent.Reference	value	1087	1087	0	
 REFR	XESP	\XESP - Enable State Parent\Flags\Set Enable State to Opposite of Parent	EnableParent.Flags.SetEnableStateToOppositeOfParent	name + values agree	224	224	0	
-REFR	XESP	\XESP - Enable State Parent\Flags	EnableParent.FlagsUnknown@00:u8	order + set on the same records	863	863	0	
 REFR	XTEL	\XTEL - Teleport Destination\Door	TeleportDestination.Door	value	552	552	0	
 REFR	XTEL	\XTEL - Teleport Destination\Position/Rotation\Position\X	TeleportDestination.Position.X	value	552	552	0	
 REFR	XTEL	\XTEL - Teleport Destination\Position/Rotation\Position\Y	TeleportDestination.Position.Y	value	552	552	0	
@@ -6309,7 +6286,7 @@ SCEN	FNAM	\FNAM - Flags\Allow/Disable Dialogue Camera	Flags.AllowDisableDialogue
 SCEN	FNAM	\FNAM - Flags\Speech Challenge	Flags.SpeechChallenge	name + values agree	993	993	0	
 SCEN	FNAM	\FNAM - Flags\No Follower Idle Chatter	Flags.NoFollowerIdleChatter	name + values agree	4018	4018	0	
 SCEN	FNAM	\FNAM - Flags\Greeting	Flags.Greeting	name + values agree	1507	1507	0	
-SCEN	FNAM	\FNAM - Flags\Unknown 21	Flags.Unknown21	name only (xEdit value never changes)	1	1	0	
+SCEN	FNAM	\FNAM - Flags\Unknown 21	Flags.Unknown21	order only (xEdit value never changes)	1	1	0	
 SCEN	FNAM	\FNAM - Flags\Force Primary Actor Alias	Flags.ForcePrimaryActorAlias	name + values agree	138	138	0	
 SCEN	FNAM	\FNAM - Flags\Top Level	Flags.TopLevel	name + values agree	2377	2377	0	
 SCEN	FNAM	\FNAM - Flags\Ship Dialogue Only	Flags.ShipDialogueOnly	name + values agree	343	343	0	
@@ -7123,7 +7100,6 @@ TMLM	UNAM	\Menu Items\Items\Item\UNAM - Display Text	MenuItems[*].Target.Display
 TMLM	XLOC	\Menu Items\Items\Item\XLOC - Lock Data\Level	MenuItems[*].Lock.Level	value	14	14	0	
 TMLM	XLOC	\Menu Items\Items\Item\XLOC - Lock Data\Key	MenuItems[*].Lock.Key	value	14	14	0	
 TMLM	XLOC	\Menu Items\Items\Item\XLOC - Lock Data\Flags\Leveled Lock	MenuItems[*].Lock.Flags.LeveledLock	name + values agree	3	3	0	
-TMLM	XLOC	\Menu Items\Items\Item\XLOC - Lock Data\Flags	MenuItems[*].Lock.Versioning	name + values agree	11	11	0	
 TMLM	XLOC	\Menu Items\Items\Item\XLOC - Lock Data\Unknown	MenuItems[*].Lock.Unknown	value	14	14	0	
 TMLM	CTDA	\Menu Items\Items\Item\Conditions\Condition\CTDA - CTDA\Comparison Value	MenuItems[*].Conditions[*].ComparisonValue	value	206	206	0	
 TMLM	CTDA	\Menu Items\Items\Item\Conditions\Condition\CTDA - CTDA\Run On	MenuItems[*].Conditions[*].Data.RunOnType	value	206	206	0	

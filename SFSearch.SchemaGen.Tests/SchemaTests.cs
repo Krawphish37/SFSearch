@@ -111,12 +111,15 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         var p = fx.Result.Pairs;
         // 8,380: 7,260 for the record types until J73, 20 for the plugin header (TES4, xedit-tes4-2026-11-15; GAPS S90),
         // since J73/J77 (2026-11-15) 992 for every record's own header (GAPS S97), 87 changed by J77's fixes; since J108
-        // (GAPS S136) the whole fixes.19 rerun: 76 more, 3 fewer (TheFixes19RerunsChangesAreRight), 4 of them header flags
-        Assert.Equal(8380, p.Rows);
+        // (GAPS S136) the whole fixes.19 rerun: 76 more, 3 fewer (TheFixes19RerunsChangesAreRight), 4 of them header flags;
+        // 8,356 since the 2026-11-29 rerun (xecmp: placeholder flag names no evidence, a set of flags with no flag set no
+        // pair, a sibling enum's flag name not taken): 32 gone, 8 made again (4 to another field, 4 by order instead of
+        // name), 24 fewer (TheXecmpPlaceholderFixesAreRight)
+        Assert.Equal(8356, p.Rows);
         Assert.Equal(996, fx.Result.PairRows.Count(x => x.Sig != "TES4" && x.XEditPath.StartsWith(@"\Record Header\", StringComparison.Ordinal)));
         // Fewer paths than rows: each kind of a list's items has its own xEdit field for a field the kinds share (SCEN's
         // FX and Player Dialogue Sound since C218; a quest's reference and location aliases, J108)
-        Assert.Equal(8352, p.DistinctPaths);
+        Assert.Equal(8328, p.DistinctPaths);
         // One pair is left unmatched: MGEF's 1st Assoc. Item on a hand-written property (PairsIntoMutagensOwnProperties...)
         Assert.Equal(1, p.Reasons.Values.Sum());
         // The pairs file gives Mutagen's current names (J95: the pairing rerun on fixes.19). Until J95, 229 pairs named
@@ -144,6 +147,33 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
             Assert.False(string.IsNullOrWhiteSpace(row.Reason), $"{row.Sig} {row.MutagenPath} has no reason.");
             Assert.False(string.IsNullOrWhiteSpace(row.Detail), $"{row.Sig} {row.MutagenPath} has no detail.");
         }
+    }
+
+    [Fact]
+    public void TheXecmpPlaceholderFixesAreRight()
+    {
+        // The 2026-11-29 rerun (xecmp: a flag's placeholder name is no evidence, a set of flags with no flag set pairs with
+        // nothing, a flag name of a sibling enum isn't taken), against xEdit's source (wbDefinitionsSF1.pas, dev-4.1.6)
+        PairRow? Pair(string sig, string xedit) => fx.Result.PairRows.SingleOrDefault(x => x.Sig == sig && x.XEditPath == xedit);
+        string? XEditName(string enumName, string member) =>
+            fx.Sql($"SELECT XEditName FROM Enums WHERE Enum = '{enumName}' AND Member = '{member}'")[0][0] as string;
+        // DEST: Health s32, Stage Count u8, Flags u8 at +5, wbUnused(2) at +6. The whole Flags with no flag set took
+        // Destructible.Data.Unknown (+6) by order
+        Assert.Null(Pair("ACTI", @"\Destructible\DEST - Header\Flags"));
+        Assert.Null(Pair("MSTT", @"\Destructible\DEST - Header\Flags"));
+        Assert.NotEqual("Flags", fx.Sql("SELECT XEdit FROM ObjectFields WHERE Object = 'DestructibleData' AND Name = 'Unknown'")[0][0] as string);
+        // PKDT's interrupt flags: xEdit numbers its placeholders from 1 (0x1000 "Unknown 13"), Mutagen by bit (Unknown12)
+        Assert.Equal("Unknown 9", XEditName("Package.InterruptFlag", "Unknown8"));
+        Assert.Equal("Unknown 13", XEditName("Package.InterruptFlag", "Unknown12"));
+        Assert.Equal("Unknown 14", XEditName("Package.InterruptFlag", "Unknown13"));
+        Assert.Equal("Unknown 15", XEditName("Package.InterruptFlag", "Unknown14"));
+        Assert.Equal("Unknown 16", XEditName("Package.InterruptFlag", "Unknown15"));
+        // INFO ENAM bit 9 is "Force All Children Random" only on an INFO group, Mutagen's DialogResponses.InfoFlag
+        Assert.NotEqual("Force All Children Random", XEditName("DialogResponses.Flag", "Unknown9"));
+        // A whole set of flags with no flag set no longer pairs with padding (XESP, XLOC, PKDT) or Mutagen's own bookkeeping
+        Assert.Null(Pair("ACHR", @"\XESP - Enable State Parent\Flags"));
+        Assert.Null(Pair("PACK", @"\PKDT - Pack Data\General Flags"));
+        Assert.Null(Pair("TMLM", @"\Menu Items\Items\Item\XLOC - Lock Data\Flags"));
     }
 
     [Fact]
@@ -194,7 +224,8 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         // Mutagen's own bookkeeping, no data in the file: not counted as unmatched
         var versioning = Pair("WTHR", "AmbientColor.Versioning");
         Assert.Equal(("not data", "Mutagen's versioning marker"), (versioning.Match, versioning.Reason));
-        Assert.Equal(20, fx.Result.Pairs.NotData["Mutagen's versioning marker"]);
+        // 19 since the 2026-11-29 rerun: TMLM's XLOC "Flags" with no flag set no longer pairs with Lock.Versioning
+        Assert.Equal(19, fx.Result.Pairs.NotData["Mutagen's versioning marker"]);
         var isNull = Pair("DEBR", "Models[*].ModelFilename.IsNull");
         Assert.Equal(("not data", "inside Mutagen's asset link"), (isNull.Match, isNull.Reason));
         Assert.Contains("xEdit's field is in MODT", isNull.Detail);
@@ -223,15 +254,14 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         Assert.NotEmpty(fx.Result.Model.Resolve("Quest", "VirtualMachineAdapter.Scripts[*].Properties[*].Members[*].Properties[*].Flags").Found);
 
         // The properties Mutagen's code has and its XML doesn't are fields now (GAPS Part 2 row 8): RegionData's DataType
-        // matches xEdit's RDAT "Type"; DSTDDataTypeState only notes how far DSTD's data went, so xEdit's DSTD Flags
-        // paired with it by a coincidence of values (it is DestructionStage.Flags)
+        // matches xEdit's RDAT "Type"; DSTDDataTypeState only notes how far DSTD's data went. xEdit's DSTD Flags paired with
+        // it by a coincidence of values (it is DestructionStage.Flags) until the 2026-11-29 rerun: a set of flags with no
+        // flag set pairs with nothing
         var dataType = Pair("REGN", "Weather.DataType");
         Assert.Equal(("exact", "RDAT"), (dataType.Match, dataType.SchemaSubrecord));
         Assert.Equal("Type", fx.Sql("SELECT Readable FROM ObjectFields WHERE Object = 'RegionData' AND Path = 'DataType'")[0][0]);
-        var dstd = Pair("GBFM", "Components[*].Destructible.Stages[*].DSTDDataTypeState");
-        Assert.Equal(("not data", "Mutagen's data type state"), (dstd.Match, dstd.Reason));
-        Assert.Contains("xEdit's field is a value in DSTD", dstd.Detail);
-        Assert.Equal(1, fx.Result.Pairs.NotData["Mutagen's data type state"]);
+        Assert.DoesNotContain(fx.Result.PairRows, p => p.MutagenPath.EndsWith("DSTDDataTypeState", StringComparison.Ordinal));
+        Assert.False(fx.Result.Pairs.NotData.ContainsKey("Mutagen's data type state"));
         // One pair names a property Mutagen writes by hand beside its XML field (J77, 2026-11-15): MGEF's 1st "Assoc.
         // Item" is the archetype's association, which xecmp read as MagicEffectArchetype.AssociationKey (a FormKey view
         // of the XML's Association)

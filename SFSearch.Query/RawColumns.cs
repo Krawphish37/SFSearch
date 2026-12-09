@@ -212,7 +212,78 @@ sealed partial class RawColumn
         _ => null,
     };
 
-    static RawColumn? Make(string type, ColumnSpec c, RecordSchema schema) => Numbered(MakeColumn(type, c, schema), c);
+    static RawColumn? Make(string type, ColumnSpec c, RecordSchema schema)
+    {
+        var r = Numbered(MakeColumn(type, c, schema), c);
+        if (r != null) r.OldBelow = c.Row is { } row ? OldFormsBelow(schema, row) : OldFormsBelow(schema, type, deep: true);
+        return r;
+    }
+
+    /// <summary>The form version below which a record read at the schema's places goes to Mutagen (0: none): the
+    /// highest below which an object on the column's way has bytes only older forms have (FieldDef.OldBytes, or a
+    /// field's own: BelowFormVersion, FromFormVersion), which put what follows them somewhere else than the schema's
+    /// places (a current form's). The value walk steps over them; sfsquery-tests old-forms writes such records.</summary>
+    internal int OldBelow;
+
+    static readonly ConcurrentDictionary<(RecordSchema, string, bool), int> OldForms = new();
+
+    /// <summary>See <see cref="OldBelow"/>: over an object's own fields; with <paramref name="deep"/>, over the objects
+    /// inline in its bytes too (not its lists' entries, nor an object of several kinds).</summary>
+    internal static int OldFormsBelow(RecordSchema schema, string obj, bool deep) => OldForms.GetOrAdd((schema, obj, deep), k =>
+    {
+        var m = k.Item1.Model;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var todo = new Stack<string>();
+        todo.Push(k.Item2);
+        int below = 0;
+        while (todo.Count > 0)
+        {
+            string o = todo.Pop();
+            if (!seen.Add(o)) continue;
+            foreach (var (f, _) in m.AllFields(o))
+            {
+                if (f.OldBytes != null) below = Math.Max(below, f.OldBytesBelow);
+                // (a field only older forms have: what follows it is elsewhere in them too, a blueprint item's old values)
+                if (f.BelowFormVersion is int bf) below = Math.Max(below, bf);
+                // (and one only newer forms have, of an object: what follows it is earlier in an older form)
+                if (f.FromFormVersion is int ff) below = Math.Max(below, ff);
+                // (an object inline in the same bytes; not a list, whose entries are runs or subrecords of their own,
+                // nor a field of several kinds)
+                if (k.Item3 && f.RefObject is { } ro && m.Variants(ro).Count == 0 && !f.InList && f.Kind is not ("List" or "Array"))
+                    todo.Push(ro);
+            }
+        }
+        return below;
+    });
+
+    /// <summary>See <see cref="OldBelow"/>: for a field, over the record's own fields and the objects among them in the
+    /// field's subrecord, the objects on its way from the record and what they hold, and what it holds when it is an
+    /// object. (Not over the rest of the record: a component's or another subrecord's older bytes put nothing of this
+    /// field elsewhere.)</summary>
+    internal static int OldFormsBelow(RecordSchema schema, FieldRow row)
+    {
+        var stack = row.Stack.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (stack.Length == 0) return OldFormsBelow(schema, row.Def.Object, deep: true);
+        int below = 0;
+        for (int i = 1; i < stack.Length; i++) below = Math.Max(below, OldFormsBelow(schema, stack[i], deep: true));
+        if (row.Def.Object != stack[0]) below = Math.Max(below, OldFormsBelow(schema, row.Def.Object, deep: false));
+        if (row.Def.RefObject is { } ro) below = Math.Max(below, OldFormsBelow(schema, ro, deep: true));
+        // The record's own fields in the field's subrecord (a field elsewhere in the record: none)
+        foreach (var (f, _) in schema.Model.AllFields(stack[0]))
+        {
+            if (f.Subrecord == null || f.Subrecord != row.Subrecord) continue;
+            if (f.OldBytes != null) below = Math.Max(below, f.OldBytesBelow);
+            if (f.BelowFormVersion is int bf) below = Math.Max(below, bf);
+            if (f.FromFormVersion is int ff) below = Math.Max(below, ff);
+            // (an object inline in the subrecord; not a list of kinds, the components, each of which is a run of its own)
+            if (f.RefObject is { } fo && schema.Model.Variants(fo).Count == 0 && f.Kind is not ("List" or "Array"))
+                below = Math.Max(below, OldFormsBelow(schema, fo, deep: true));
+        }
+        return below;
+    }
+
+    /// <summary>The record is older than <paramref name="below"/> (its form version, at 20 of its header).</summary>
+    internal static bool OlderThan(ReadOnlySpan<byte> head, int below) => below > 0 && (head.Length < 22 || BinaryPrimitives.ReadUInt16LittleEndian(head[20..]) < below);
 
     static RawColumn? MakeColumn(string type, ColumnSpec c, RecordSchema schema)
     {
@@ -958,6 +1029,7 @@ sealed class RawRecordColumns
     readonly LinkFields? _walkFields;
     readonly RecordSchema? _walkSchema;
     readonly Func<string, bool>? _walkWant;
+    readonly int _oldBelow;
     [ThreadStatic] static LinkByteWalker? t_walker;
 
     public RawRecordColumns(RawColumn[] columns)
@@ -982,6 +1054,8 @@ sealed class RawRecordColumns
             _walkWant = paths.Contains;
         }
         _subs = columns.Where(c => !c.InHeader && c.Marker == 0 && c.Walked == null && c.Typed == null).SelectMany(c => c.ObjectSubrecords.Prepend(c.Subrecord)).Distinct().ToArray();
+        // (not a column a layout's plan reads, which follows the record's form version itself)
+        _oldBelow = columns.Where(c => !c.InHeader && c.Walked == null && c.Typed == null && !c.IsPlanned).Select(c => c.OldBelow).DefaultIfEmpty(0).Max();
         var markers = columns.Where(c => c.Marker != 0).Select(c => c.Marker).Distinct().ToList();
         // Columns of two marker objects: not read from the bytes together (every record goes to Mutagen)
         _twoMarkers = markers.Count > 1;
@@ -1006,6 +1080,8 @@ sealed class RawRecordColumns
         Span<int> start = stackalloc int[_subs.Length], length = stackalloc int[_subs.Length];
         start.Fill(-1);
         if (_twoMarkers) return false;
+        // A record of an older form with bytes the schema's places don't count (RawColumn.OldBelow)
+        if (RawColumn.OlderThan(head, _oldBelow)) return false;
         Span<int> runStart = stackalloc int[_run.Length], runLength = stackalloc int[_run.Length];
         runStart.Fill(-1);
         bool markerSeen = false, inRun = false; int runLast = -1;

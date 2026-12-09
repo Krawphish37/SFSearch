@@ -630,7 +630,23 @@ internal sealed partial class ItemLocator
         // A list of conditions Mutagen reads by hand is still one CTDA (and its CIS1, CIS2) per item, in the record's own
         // subrecords: cut like any list (a scene phase's start and completion conditions, the latter between two NEXT)
         bool conditions = f.Kind == "List" && g.Item?.RefObject is { } ro0 && IsCondition(ro0);
-        if (f.Custom && !conditions && f.Kind != "CustomLogic" && (f.Subrecord == null || customSigs.Contains(f.Subrecord))) { g.Kind = GroupKind.InCustom; g.Sigs.Clear(); return; }
+        // The step that reads MOLM takes none of it here: the lists it fills do, each a count and links (StepListsFrom)
+        if (StepOfLists(f)) { g.Kind = GroupKind.Other; g.Sigs.Clear(); return; }
+        // The armor addon's bone data reader: its BoneDataModifiers by their gender subrecord (StepGenders), the step
+        // itself the rest of its subrecords (the scale modifiers, unread)
+        if (StepGender(f) is { } genderSig)
+        {
+            g.Kind = GroupKind.Other; g.Sigs.Clear(); g.Sigs.Add(genderSig);
+            foreach (var (half, _) in _m.AllFields(f.Object)) if (half.Path.StartsWith(f.Name + ".", StringComparison.Ordinal) && half.InList && half.Subrecord != null) g.Sigs.Add(half.Subrecord);
+            return;
+        }
+        if (f.Kind == "CustomLogic" && StepGenders.TryGetValue(f.Name, out var stepGender) && f.Subrecord == null)
+        {
+            var taken = _m.AllFields(f.Object).Select(x => x.F).Where(x => x.Path.StartsWith(stepGender.Field + ".", StringComparison.Ordinal) && x.InList && x.Subrecord != null).Select(x => x.Subrecord!).Append(stepGender.Marker).ToHashSet(StringComparer.Ordinal);
+            g.Kind = GroupKind.Other; g.Sigs.Clear(); g.Sigs.UnionWith(f.CustomSubrecordList.Where(s => !taken.Contains(s)));
+            return;
+        }
+        if (f.Custom && !conditions && f.Kind != "CustomLogic" && !StepList(f) && !PlacedFill(f) && (f.Subrecord == null || customSigs.Contains(f.Subrecord))) { g.Kind = GroupKind.InCustom; g.Sigs.Clear(); return; }
         // A parsing step of its own subrecords (a terminal menu item's TargetParse: UNAM, TNAM, BNAM): Mutagen's generated
         // reader hands them to it, so they are the object's (an item doesn't end at them)
         if (f.Kind == "CustomLogic" && f.Subrecord == null && f.CustomSubrecordList.Count > 0) { g.Kind = GroupKind.Other; g.Sigs.Clear(); g.Sigs.UnionWith(f.CustomSubrecordList); return; }
@@ -819,6 +835,14 @@ internal sealed partial class ItemLocator
     int Choose(List<Group> groups, string s, int cur, HashSet<string> done, int[]? accepting = null, Dictionary<string, int>? counts = null)
     {
         int first = -1;
+        // MOLM: the step's lists by how many MOLM the object had, as Mutagen's MOLM reader fills them (the first list,
+        // then the second; a third ends the object)
+        if ((accepting ?? (groups.Exists(x => x.Own == s && StepList(x.Main)) ? Enumerable.Range(0, groups.Count).Where(g => Accepts(groups[g], s)).ToArray() : null))
+            is { Length: > 0 } stepLists && stepLists.All(g => StepList(groups[g].Main)))
+        {
+            int had = counts?.GetValueOrDefault(s) ?? 0;
+            return had < stepLists.Length ? stepLists[had] : -1;
+        }
         bool repeated = RepeatedSigs(groups).Contains(s);
         List<int>? candidates = repeated ? new List<int>() : null;
         for (int k = 0, n = accepting?.Length ?? groups.Count; k < n; k++)
@@ -855,7 +879,9 @@ internal sealed partial class ItemLocator
         {
             var list = own.ToList();
             var all = groups.Where(g => g.Own == own.Key).ToList();
-            if (list.Count >= 2 && all.All(g => g.Main.Kind != "CustomLogic" && !g.Main.Custom
+            // (a field Mutagen reads by hand only to store it in other bytes, a scene action's StartPhase as four bytes of
+            // a UInt16, is taken whole like the others)
+            if (list.Count >= 2 && all.All(g => g.Main.Kind != "CustomLogic" && (!g.Main.Custom || StoredWhole(g.Main) != null)
                     && g.Kind is GroupKind.StructObj or GroupKind.Single && (g.Main.Offset is null or 0) && !g.Main.OffsetRel))
                 set.Add(own.Key);
         }
@@ -1059,19 +1085,23 @@ internal sealed partial class ItemLocator
         // from SRAF, is no step of the generated reader)
         var lastRequired = _m.Objects.TryGetValue(obj, out var od) && od.ShortCircuit != null ? groups.LastOrDefault(x => !x.Main.Nullable && x.Main.FilledBy == null) : null;
         bool pastLast = false;
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         while (i < to)
         {
             string s = Sig(i);
             if (!sigs.Contains(s)) break;
-            int g = Choose(groups, s, cur, done);
+            int g = Choose(groups, s, cur, done, null, counts);
             if (g < 0 || (lastRequired != null ? pastLast : g <= cur)) break;
+            counts[s] = counts.GetValueOrDefault(s) + 1;
             var halvesWere = _halves;
             _halves = new();
             i = Consume(groups[g], i, to, scratch, g);
             _halves = halvesWere;
             Done(groups, g, done);
             if (groups[g] == lastRequired) pastLast = true;
-            cur = g;
+            // A list Mutagen's MOLM reader filled: the reader goes on as after the step, which stands where MOLM does
+            // in the object's fields (it returns the field before it as the last one read)
+            cur = StepList(groups[g].Main) && groups.FindIndex(x => StepOfLists(x.Main) && x.Name == groups[g].Main.FilledBy) is int step and >= 0 ? step : g;
         }
         return i;
     }

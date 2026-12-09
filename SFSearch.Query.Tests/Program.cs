@@ -62,6 +62,7 @@ var tests = new (string Name, Func<Ctx, string> Run)[]
     ("planned-columns", PlannedColumnTests.Run),
     ("condition-lists", PlannedColumnTests.Conditions),
     ("typed-all", TypedAllTests.Run),
+    ("old-forms", OldFormTests.Run),
     ("lists-all", TypedAllTests.Lists),
     ("varying-columns", TypedAllTests.Varying),
     ("shared-signatures", TypedAllTests.SharedSignatures),

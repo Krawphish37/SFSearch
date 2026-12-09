@@ -149,7 +149,7 @@ public sealed class RecordDiffer
             _topClass = HeaderNames.Contains(name) ? DiffClass.Header
                 : IsLayout(name) ? DiffClass.Layout
                 // The header values of the group that holds a record's children: not part of the record
-                : _holder && def is { Kind: "Int32" } && (name.EndsWith("Timestamp", StringComparison.Ordinal) || name.EndsWith("UnknownGroupData", StringComparison.Ordinal)
+                : _holder && def is { Kind: "Int32" } && (name.EndsWith("Timestamp", StringComparison.Ordinal) || name.EndsWith("UnusedGroupData", StringComparison.Ordinal)
                     || name == "SubCellsUnknown" || (name == "Unknown" && previous == "Timestamp")) ? DiffClass.Header
                 : DiffClass.Value;
             return true;

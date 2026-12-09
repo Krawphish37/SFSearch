@@ -268,7 +268,7 @@ static partial class MadeTests
         var wa = a.Weapons.GetOrAddAsOverride(source.Weapons[w3]); wa.AttackDamage = 50; wa.Keywords!.Add(k1); wa.Keywords.Add(k2);
         var wb = b.Weapons.GetOrAddAsOverride(source.Weapons[w3]); wb.AttackDamage = 60; wb.Keywords!.Add(k3); wb.Keywords.Add(k1);
         // R4: each changes another field
-        a.AimModels.GetOrAddAsOverride(source.AimModels[a1]).ConeOfFireDegreesX = 9;
+        a.AimModels.GetOrAddAsOverride(source.AimModels[a1]).ConeOfFireMinDegrees = 9;
         b.AimModels.GetOrAddAsOverride(source.AimModels[a1]).RecoilArc = 9;
         // R5: only b holds it
         b.AimModels.GetOrAddAsOverride(source.AimModels[a2]).RecoilArc = 3;
@@ -304,7 +304,7 @@ static partial class MadeTests
         Check(r3.Fields.Single(f => f.Path == "AttackDamage") is { Class: FieldClass.Different, ValueA: "50.0", ValueB: "60.0" }, $"R3 damage: {Fields(r3)}");
         Check(r3.Fields.Single(f => f.Any.Element == "04A0A1:STARFIELD.ESM").Class == FieldClass.SameChange && r3.Fields.Single(f => f.Any.Element == "04A0A2:STARFIELD.ESM").Class == FieldClass.OnlyInA
             && r3.Fields.Single(f => f.Any.Element == "092A86:STARFIELD.ESM").Class == FieldClass.OnlyInB, $"R3 keywords: {Fields(r3)}");
-        var r4 = Row(a1); Check(r4.Class == PatchRecordClass.Differ && r4.Fields.Single(f => f.Path == "ConeOfFireDegreesX").Class == FieldClass.OnlyInA && r4.Fields.Single(f => f.Path == "RecoilArc").Class == FieldClass.OnlyInB && r4.Fields.Count == 2, $"R4: {r4.Class} {Fields(r4)}");
+        var r4 = Row(a1); Check(r4.Class == PatchRecordClass.Differ && r4.Fields.Single(f => f.Path == "ConeOfFireMinDegrees").Class == FieldClass.OnlyInA && r4.Fields.Single(f => f.Path == "RecoilArc").Class == FieldClass.OnlyInB && r4.Fields.Count == 2, $"R4: {r4.Class} {Fields(r4)}");
         var r5 = Row(a2); Check(r5.Class == PatchRecordClass.OnlyB && r5.Fields.Single() is { Class: FieldClass.OnlyInB, Path: "RecoilArc", ValueB: "3.0" }, $"R5: {r5.Class} {Fields(r5)}");
         var r6 = Row(a3); Check(r6.Class == PatchRecordClass.Same && r6.Fields.Count == 0 && r6.ItmInA && r6.ItmInB, $"R6: {r6.Class} {Fields(r6)}, ITM {r6.ItmInA}/{r6.ItmInB}");
         var r7 = Row(c1); Check(r7.Class == PatchRecordClass.Differ && r7.Fields.Single() is { Class: FieldClass.Different, Base: "1", ValueA: "7", ValueB: "9" } && r7.Fields[0].Path.EndsWith("].RequiredCount", StringComparison.Ordinal), $"R7: {r7.Class} {Fields(r7)}");

@@ -171,6 +171,44 @@ public sealed class FieldDef
     /// FloatBinaryTranslation turns into the value (stored × multiplier ÷ divisor: a dialogue response's ResetHours, a
     /// uint16 × 24 ÷ 65535).</summary>
     public string? IntegerType, Multiplier, Divisor;
+    /// <summary>A field whose bytes only older forms have: the form version from which a record's data no longer holds it
+    /// (the XML's <c>&lt;Versioning formVersion="N" action="Remove" /&gt;</c>, Mutagen profiler.7 on). Mutagen reads it
+    /// only from a record below that form version and keeps its default otherwise; a byte walk of a newer record skips
+    /// it (a blueprint item's OldValue1 to OldValueFlags, 469 on; the old XTRV's traversal values, 495 on).</summary>
+    public int? BelowFormVersion;
+    /// <summary>A field of an object (not of a data block, whose breaks say it) that only forms of this version on hold
+    /// (the XML's <c>&lt;Versioning formVersion="N" action="Add" /&gt;</c>: a blueprint item's PartID from 182, its old
+    /// values from 343 to 468 with <see cref="BelowFormVersion"/>). An older record's data doesn't hold it.</summary>
+    public int? FromFormVersion;
+    /// <summary>The size of the subrecord's content in the form whose places the schema gives, for a step Mutagen's
+    /// hand-written code reads in more than one form (the XML's <c>layoutSize</c> on a CustomLogic step, profiler.18 on:
+    /// a magic effect's DATA, 136; a spell's SPIT and an enchantment's ENIT, 27), and for each field after the step in
+    /// the same subrecord. Another size is another form, which only the step reads.</summary>
+    public int? LayoutSize;
+    /// <summary>Bytes only some older forms hold just before this field, which no property has (the XML's <c>Zero</c>
+    /// with <c>Versioning action="Remove"</c>: an aim optical sight's four bytes after its first bool below 527, a contact
+    /// shadow's fourth value up to 415). <c>n@from-below</c>, comma-joined: n bytes in a record whose form version is at
+    /// least from and below below. Mutagen skips them; a byte reader steps over them, or leaves such a record to Mutagen
+    /// (<see cref="OldBytesAt"/>). Null for a field with none before it.</summary>
+    public string? OldBytes;
+
+    /// <summary>The bytes <see cref="OldBytes"/> puts before this field in a record of <paramref name="formVersion"/>.</summary>
+    public int OldBytesAt(int formVersion)
+    {
+        if (OldBytes == null) return 0;
+        int n = 0;
+        foreach (var part in OldBytes.Split(','))
+        {
+            int at = part.IndexOf('@'), dash = part.IndexOf('-');
+            if (formVersion >= int.Parse(part.AsSpan(at + 1, dash - at - 1), System.Globalization.CultureInfo.InvariantCulture)
+                && formVersion < int.Parse(part.AsSpan(dash + 1), System.Globalization.CultureInfo.InvariantCulture))
+                n += int.Parse(part.AsSpan(0, at), System.Globalization.CultureInfo.InvariantCulture);
+        }
+        return n;
+    }
+
+    /// <summary>The form version from which no older form's bytes stand before this field (0: none ever).</summary>
+    public int OldBytesBelow => OldBytes == null ? 0 : OldBytes.Split(',').Max(p => int.Parse(p.AsSpan(p.IndexOf('-') + 1), System.Globalization.CultureInfo.InvariantCulture));
     /// <summary>On a list: the XML's <c>itemMarkerType</c> and <c>itemEndMarkerType</c>, the empty subrecords each item
     /// sits between (a sound echo marker's Markers: ECHO, the item's subrecords, ECHE; a perk's Ranks: PRRK to PRRF).
     /// Null for a list whose items have none.</summary>

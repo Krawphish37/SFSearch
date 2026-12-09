@@ -106,6 +106,8 @@ static class FlagRawTests
         long values = 0;
         var lines = new List<string>();
         var bit31 = new SortedDictionary<string, long>(StringComparer.Ordinal);
+        // Each column's values ORed together: the bits it holds
+        var held = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var group in targets.GroupBy(t => t.View))
         {
             var v = group.Key;
@@ -145,6 +147,7 @@ static class FlagRawTests
                     rowsChecked++;
                     for (int b = 0; b < 64; b++) if (((raw >> b) & 1) != 0) counts[1L << b] = counts.GetValueOrDefault(1L << b) + n;
                     if (((raw >> 31) & 1) != 0) bit31[$"{v.Name}.{t.Raw.Name}"] = bit31.GetValueOrDefault($"{v.Name}.{t.Raw.Name}") + n;
+                    held[$"{v.Name}.{t.Raw.Name}"] = held.GetValueOrDefault($"{v.Name}.{t.Raw.Name}") | raw;
                     // Mutagen's value at the row's place, cast to the enum's underlying type
                     string[] place = ((string)row[3]!).Split('|');
                     switch (MutagenValue(c, plugin, v, t.Flags, place))
@@ -178,8 +181,14 @@ static class FlagRawTests
             }
         }
         c.Save("flag-raw.tsv", lines);
-        string furn = "Furniture_MarkerParameters.EntryTypesRaw";
-        Check(bit31.GetValueOrDefault(furn) > 0 && bit31.GetValueOrDefault("Furniture_MarkerParameters.ExitTypesRaw") > 0, "FURN's marker parameters with bit 31 in Starfield.esm");
+        // Bit 31 in real data, as a number and not a negative one: the furniture's marker flags and a package's flags,
+        // both four bytes in Starfield.esm
+        Check(bit31.GetValueOrDefault("Furniture.MarkerFlagsRaw") > 0 && bit31.GetValueOrDefault("Package.FlagsRaw") > 0,
+            $"bit 31 of FURN's marker flags and PACK's flags in Starfield.esm: {bit31.GetValueOrDefault("Furniture.MarkerFlagsRaw")} and {bit31.GetValueOrDefault("Package.FlagsRaw")}");
+        // FURN's marker parameters' entry and exit types are one byte each, the three bytes after each leftover memory
+        // (Mutagen read four bytes up to 0.55.0-fixes.30, so those bytes, 0xFF in the game's files, showed as bits up to 31)
+        foreach (string furn in new[] { "Furniture_MarkerParameters.EntryTypesRaw", "Furniture_MarkerParameters.ExitTypesRaw" })
+            Check(held.ContainsKey(furn) && (held[furn] & ~0xFFL) == 0, $"{furn}: bits 0x{held.GetValueOrDefault(furn):X} in Starfield.esm, one byte's were expected");
         return $"{flagsColumns:N0} flags columns in {views:N0} views; {targets.Count:N0} with a number column ({byType.Count} typed views and their lists: {string.Join(", ", byType.Select(x => $"{x.Key} {x.Value}"))}); {headerFlags} header flags left to MajorRecordFlagsRaw. "
             + $"On Starfield.esm (and smaller plugins for the world types): {columnsWithRows} columns with values, {values:N0} values in {pairs:N0} distinct (names, number) pairs, each number equal to its names ({rowsChecked:N0}); "
             + $"{mutagenChecked:N0} held against Mutagen's enum cast to its underlying type ({mutagenAbsent} absent in Mutagen, the column NULL or its default; {heavySkipped} in records too big to read whole held against their names only); {bitTests} bit tests by number equal to the test by name. "

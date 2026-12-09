@@ -201,6 +201,13 @@ internal sealed class HandLayoutWalk
     long Count(string? count, Dictionary<string, Var> vars, string what)
     {
         if (count == null) throw new Stop($"{what} has no count");
+        // $a*$b (a navmesh's grid arrays: gridSize x gridSize): the product of its parts
+        if (count.Contains('*'))
+        {
+            long product = 1;
+            foreach (var part in count.Split('*')) product = checked(product * Count(part.Trim(), vars, what));
+            return product;
+        }
         if (count.StartsWith('$'))
             return vars.TryGetValue(count[1..], out var v) && v.Number is long n ? n : throw new Stop($"{what}: the count {count} wasn't read");
         return long.Parse(count, CultureInfo.InvariantCulture);
@@ -280,6 +287,9 @@ internal sealed class HandLayoutWalk
                 case "Segments":
                 {
                     var starts = A(e, "start")!.Split(',').ToHashSet(StringComparer.Ordinal); string? end = A(e, "end"), stopAt = A(e, "stopAt");
+                    // last="SIG": an item ends with its first subrecord of that signature, which may be the one it starts
+                    // with (an NPC sound: CS3S, or CS3K then CS3S; profiler.4)
+                    string? last = A(e, "last");
                     bool generated = A(e, "reader") == "generated";
                     string list = Join(path, A(e, "field"));
                     var holds = SigsOf(e);
@@ -294,7 +304,14 @@ internal sealed class HandLayoutWalk
                     while (j < to && starts.Contains(Sig(j)))
                     {
                         int s = j, x = j + 1;
-                        if (generated && end != null)
+                        if (last != null)
+                        {
+                            x = s;
+                            while (x < to && Sig(x) != last && (x == s || (!starts.Contains(Sig(x)) && Sig(x) != stopAt))) x++;
+                            if (x < to && Sig(x) == last) x++;
+                            else if (x == s) x++;
+                        }
+                        else if (generated && end != null)
                         {
                             // To its end marker, which is the item's; a start before it is a subrecord of the item
                             while (x < to && Sig(x) != end) x++;
@@ -632,13 +649,17 @@ internal sealed class HandLayoutWalk
                     long count = toEnd ? long.MaxValue : Count(countText, vars, list);
                     // endsAtZeros="N": an item that starts with N zero bytes isn't one; it and what follows are left
                     int zeros = A(e, "endsAtZeros") is { } z ? int.Parse(z, CultureInfo.InvariantCulture) : 0;
+                    // reversed="true" (a counted Repeat): the list's last item comes first in the file (a footstep set's
+                    // lists, profiler.4)
+                    bool reversed = A(e, "reversed") == "true";
+                    if (reversed && toEnd) throw new Stop($"{list}: a reversed Repeat with no count");
                     for (long k = 0; k < count && !(toEnd && c.Left == 0); k++)
                     {
                         if (zeros > 0 && c.Left >= zeros && !Bytes(c, c.P, zeros).ContainsAnyExcept((byte)0)) break;
                         if (A(e, "index") is { } ix) vars[ix] = new Var(-1, 0, 0, k, null);
                         // For NotLast: whether this is the last item of a counted Repeat
                         vars[LastVar] = new Var(-1, 0, 0, !toEnd && k == count - 1 ? 1 : 0, null);
-                        string item = $"{list}[{k}]";
+                        string item = $"{list}[{(reversed ? count - 1 - k : k)}]";
                         if (countText != "fit") { Content(e.Elements(), c, item, vars, selector); continue; }
                         // count="fit": an item is read only while a whole one fits in what is left (a cell's traversals:
                         // 52 or 56 bytes by their flags); a part that doesn't fit is left for what follows the Repeat

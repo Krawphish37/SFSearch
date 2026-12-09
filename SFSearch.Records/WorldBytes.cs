@@ -25,20 +25,20 @@ public interface IWorldLinkSink
 public static class WorldBytes
 {
     /// <summary>The fields the readers give, as the schema names them (<see cref="Paths"/>).</summary>
-    public const int Traversal = 0, NavWorldParent = 1, NavCellParent = 2, NavUnusedWorldspaceParent = 3, NavEdge = 4, NavDoor = 5,
+    public const int Traversal = 0, NavWorldParent = 1, NavCellParent = 2, NavCellParentWorld = 3, NavEdge = 4, NavDoor = 5,
         Patterns = 6, Patterns2 = 7, MiMesh = 8, MiMerged = 9, MiPreferred = 10, MiDoor = 11, MiTravCell = 12, MiTravTrav = 13,
-        MiTravFrom = 14, MiTravTo = 15, MiWorld = 16, MiCell = 17;
+        MiTravFrom = 14, MiTravTo = 15, MiWorld = 16, MiCell = 17, MiDynamicDoor = 18;
 
     /// <summary>Each field's schema path (with its kind of object where the schema writes one).</summary>
     public static readonly string[] Paths =
     {
         "Traversals[*].Traversal",
         "NavmeshGeometry.Parent{WorldspaceNavmeshParent}.Parent", "NavmeshGeometry.Parent{CellNavmeshParent}.Parent",
-        "NavmeshGeometry.Parent{CellNavmeshParent}.UnusedWorldspaceParent", "NavmeshGeometry.EdgeLinks[*].Mesh", "NavmeshGeometry.DoorTriangles[*].Door",
+        "NavmeshGeometry.Parent{CellNavmeshParent}.ParentWorld", "NavmeshGeometry.EdgeLinks[*].Mesh", "NavmeshGeometry.DoorTriangles[*].Door",
         "SurfacePatterns[*]", "SurfacePatterns2[*]",
         "MapInfos[*].NavigationMesh", "MapInfos[*].MergedTo[*]", "MapInfos[*].PreferredMerges[*]", "MapInfos[*].LinkedDoors[*].Door",
         "MapInfos[*].Traversals[*].CellOrObject", "MapInfos[*].Traversals[*].Traversal", "MapInfos[*].Traversals[*].FromNavmesh", "MapInfos[*].Traversals[*].ToNavmesh",
-        "MapInfos[*].PathingCell.ParentWorld", "MapInfos[*].PathingCell.ParentCell",
+        "MapInfos[*].PathingCell.ParentWorld", "MapInfos[*].PathingCell.ParentCell", "MapInfos[*].DynamicLinkedDoors[*].Door",
     };
 
     public const uint Xtv2 = 0x32565458, Nvnm = 0x4D4E564E, Fnam = 0x4D414E46, Nvmi = 0x494D564E;
@@ -160,12 +160,12 @@ public static class WorldBytes
     sealed class Bulky
     {
         readonly LayoutPlan _plan;
-        readonly (int Slot, int List, int Field)[] _links;
+        readonly (int Slot, int List, int Field, bool Each)[] _links;
         public readonly HashSet<int> Fields;
         [ThreadStatic] static Dictionary<LayoutPlan, LayoutPlan.Placed>? t_placed;
         [ThreadStatic] static uint[]? t_scratch;
 
-        Bulky(LayoutPlan plan, (int, int, int)[] links) { _plan = plan; _links = links; Fields = links.Select(x => x.Item3).ToHashSet(); }
+        Bulky(LayoutPlan plan, (int, int, int, bool)[] links) { _plan = plan; _links = links; Fields = links.Select(x => x.Item3).ToHashSet(); }
 
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SchemaModel, System.Collections.Concurrent.ConcurrentDictionary<(string, int), Bulky?>> Made = new();
 
@@ -180,9 +180,9 @@ public static class WorldBytes
                 var mine = subs.Where(x => x.Sig == sig).ToList();
                 if (mine.Count <= ordinal) continue;
                 var (sub, _, field, repeats, _) = mine[ordinal];
-                if (LayoutPlan.Of(m, sub, out _) is not { Partial: false } plan) return null;
+                if (LayoutPlan.Of(m, sub, out _, varying: true) is not { Partial: false } plan) return null;
                 string prefix = field == null ? "" : field + (repeats ? "[*]" : "");
-                var links = new List<(int, int, int)>();
+                var links = new List<(int, int, int, bool)>();
                 for (int i = 0; i < plan.Slots.Count; i++)
                 {
                     var sl = plan.Slots[i];
@@ -190,7 +190,10 @@ public static class WorldBytes
                     string full = prefix.Length == 0 ? sl.Path : sl.Path.StartsWith('[') ? prefix + sl.Path : prefix + "." + sl.Path;
                     int f = Array.IndexOf(Paths, full);
                     if (f < 0) return null;
-                    links.Add((i, sl.List, f));
+                    // A list whose entries differ in size gives each entry's place; a list inside one isn't placed
+                    bool each = sl.List >= 0 && plan.Lists[sl.List].Varying;
+                    for (int up = sl.List < 0 ? -1 : plan.Lists[sl.List].Parent; up >= 0; up = plan.Lists[up].Parent) if (plan.Lists[up].Varying) return null;
+                    links.Add((i, sl.List, f, each));
                 }
                 return new Bulky(plan, links.ToArray());
             }
@@ -202,8 +205,14 @@ public static class WorldBytes
             var placedOf = t_placed ??= new Dictionary<LayoutPlan, LayoutPlan.Placed>(ReferenceEqualityComparer.Instance);
             if (!placedOf.TryGetValue(_plan, out var r)) placedOf[_plan] = r = _plan.NewPlaced();
             if (!_plan.Run(c, formVersion, r)) return false;
-            foreach (var (slot, list, field) in _links)
+            foreach (var (slot, list, field, each) in _links)
             {
+                if (each)
+                {
+                    var at = r.Each[slot]!;
+                    for (int k = 0, count = r.Count[list]; k < count; k++) if (at[k] >= 0) sink.Link(field, BinaryPrimitives.ReadUInt32LittleEndian(c[at[k]..]), 1);
+                    continue;
+                }
                 if (list < 0)
                 {
                     if (r.At[slot] >= 0) sink.Link(field, BinaryPrimitives.ReadUInt32LittleEndian(c[r.At[slot]..]), 1);

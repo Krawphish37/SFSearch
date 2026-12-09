@@ -129,6 +129,18 @@ public sealed class LinkByteWalker
 
     public RecordSchema Schema => _schema;
 
+    /// <summary>A list (or its entry) that a hand-read step fills as a count and links (a model's MaterialSwaps from
+    /// MOLM): the walk places its links as a plain list's, so the walked list views read them as plain ones.</summary>
+    public static bool StepList(FieldDef f) => ItemLocator.StepList(f);
+
+    /// <summary>A hand-written step that fills lists as a count and links from a form version on (a model's
+    /// MaterialSwapsLogic, MOLM): what it fills is only in its own subrecords.</summary>
+    public static bool StepOfLists(string? step) => step != null && ItemLocator.StepListsFrom.ContainsKey(step);
+
+    /// <summary>The form version from which such a step fills only its count-and-links lists (<see cref="StepList"/>),
+    /// so the other lists it fills (a model's MaterialPermutations) are empty; null for another step.</summary>
+    public static int? StepListsFromVersion(string? step) => step != null && ItemLocator.StepListsFrom.TryGetValue(step, out int v) ? v : null;
+
     /// <summary>What went wrong in the last record read (a layout its bytes don't follow); empty when nothing did.</summary>
     public List<string> Problems { get; } = new();
     /// <summary>Where in the last record the walk couldn't follow the bytes: the paths (kinds of object left out) below
@@ -354,7 +366,7 @@ public sealed class LinkByteWalker
         ("CELL" or "REFR", WorldBytes.Traversal) => "XTV2",
         (_, >= WorldBytes.NavWorldParent and <= WorldBytes.NavDoor) => "NVNM", // a navmesh, and a generic base form that holds one
         ("SFTR", WorldBytes.Patterns or WorldBytes.Patterns2) => "FNAM",
-        ("NAVI", >= WorldBytes.MiMesh and <= WorldBytes.MiCell) => "NVMI",
+        ("NAVI", >= WorldBytes.MiMesh and <= WorldBytes.MiDynamicDoor) => "NVMI",
         _ => null,
     };
 
@@ -629,6 +641,15 @@ public sealed class LinkByteWalker
             if (HandLaidOut.Paths(m, h).Contains(plainPath)) return true;
         return false;
     }
+
+    /// <summary>
+    /// For an object whose fields hold version breaks (its Versioning: the break its data ended at, which Mutagen's
+    /// generated reader sets as it stops there): the field that stands first after each break, in the breaks' order. The
+    /// data ended at break i when the fields before it are there and that field isn't; it went past every break when each
+    /// of these fields is there. Null when the object has no Versioning, its enum doesn't name the breaks one by one, or
+    /// a break has no field after it.
+    /// </summary>
+    public static IReadOnlyList<string>? AfterBreaks(SchemaModel m, string obj) => ItemLocator.AfterBreaks(m, obj);
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SchemaModel, ConcurrentDictionary<string, HashSet<string>>> CutSets = new();
 
@@ -1115,6 +1136,8 @@ internal sealed partial class ItemLocator
                         for (int x = from; x < to; x++)
                         {
                             if (claims[x - from] != gi || Sig(x) != g.Own) continue;
+                            // A list Mutagen's MOLM reader fills, in a form where a MOLM is something else
+                            if (StepList(g.Main) && !StepListsHold(g.Main, _raw.FormVersion)) { Unread(PathOf(prefix, g.Name), $"in form version {_raw.FormVersion} a {Sig(x)} isn't a count and links (MaterialSwapsBinary)"); continue; }
                             // A subrecord a hand-read layout read is the layout's, but for a link it leaves to the record
                             // XML's layout attributes (a package's template in PKCU)
                             if (_linkSkip!.Contains(x))
@@ -1128,7 +1151,7 @@ internal sealed partial class ItemLocator
                             var block = new List<Group> { g };
                             for (int gj = 0; gj < groups.Count; gj++)
                                 if (gj != gi && groups[gj].Own == g.Own && groups[gj].Kind is GroupKind.Single or GroupKind.StructObj or GroupKind.GenderedOne or GroupKind.ListArray
-                                    && !claimedBy.ContainsKey(gj)) block.Add(groups[gj]);
+                                    && !claimedBy.ContainsKey(gj) && !StepList(groups[gj].Main) && !StepList(g.Main)) block.Add(groups[gj]);
                             block.Sort((a, b) => groups.IndexOf(a).CompareTo(groups.IndexOf(b)));
                             Block(x, block, map, gen, prefix);
                         }
@@ -1280,6 +1303,9 @@ internal sealed partial class ItemLocator
                     default:
                         // A perk activity's links: read with its text (ActivityText, in the text's subrecord block)
                         if (IsActivityLinks(g.Main)) break;
+                        // The step that reads MOLM, and what it fills that a MOLM of this form version can't hold (the
+                        // material permutations, from 259 on): nothing to read here
+                        if (StepOfLists(g.Main) || g.Main.FilledBy is { } stepBy && StepListsFrom.TryGetValue(stepBy, out int stepFrom) && _raw.FormVersion >= stepFrom && !StepList(g.Main)) break;
                         if (_values != null && _cuts != null && (_cuts.Contains(General(PathOf(prefix, g.Name)) + "[*]") || _cuts.Contains(General(PathOf(prefix, g.Name))))) break;
                         // A field of the record that its own hand-read layout lays out, in a record where the layout's
                         // walk came to none of it and followed the bytes all the way (a region with no RDAT block of
@@ -1321,11 +1347,37 @@ internal sealed partial class ItemLocator
         if (_values != null && _pendingStates != null && _pendingStates.Remove(x, out var waits)) state = waits;
         string? last = null;
         bool passed = false;
+        // The bytes only older forms have (FieldDef.OldBytes) that stood before the fields so far: the schema's offsets
+        // are a current form's
+        int shift = 0;
         try
         {
         for (int i = 0; i < block.Count; i++)
         {
             var f = block[i].Main;
+            // A field only older forms have (Versioning action="Remove"): no bytes in a newer record's data
+            if (f.BelowFormVersion is int below && _raw.FormVersion >= below) continue;
+            if (f.OldBytesAt(_raw.FormVersion) is int old and > 0) { shift += old; p += old; }
+            if (shift != 0 && f.LayoutOffset != null)
+                throw new NotFollowed($"{PathOf(prefix, f.Name)}: placed by Mutagen's code after bytes only the record's older form has");
+            if (f.FromFormVersion is int from && _raw.FormVersion < from)
+            {
+                if (f.Size is not int width) throw new NotFollowed($"{PathOf(prefix, f.Name)}: not in the record's older form, and the schema's places are a newer form's");
+                shift -= width;
+                continue;
+            }
+            // A step that places its fields (the XML's layoutSize): nothing of its own; its fields, and the fields after
+            // it, where the subrecord has the size their places are for. Another size is another form, which only the
+            // step reads (a magic effect's 142-byte DATA, a 36-byte SPIT or ENIT)
+            if (f.LayoutSize is int placedSize && content.Length != placedSize)
+            {
+                for (int k = i; k < block.Count; k++)
+                    if (!PlacedStep(block[k].Main))
+                        Unread(PathOf(prefix, block[k].Main.Name), $"{Sig(x)} holds {content.Length} bytes, not the {placedSize} its places are given for (read by Mutagen's hand-written code)");
+                passed = true;
+                break;
+            }
+            if (PlacedStep(f)) continue;
             // A perk activity's text, and the FormIDs written in it (GAPS S217)
             if (IsActivityText(f))
             {
@@ -1365,7 +1417,7 @@ internal sealed partial class ItemLocator
                 if (rule == "dropped")
                 {
                     // Stored whole, where the block has it: the first field, or at the schema's offset
-                    int at = f.Offset is int fo && !f.OffsetRel ? fo : p, size = f.Size!.Value;
+                    int at = f.Offset is int fo && !f.OffsetRel ? fo + shift : p, size = f.Size!.Value;
                     if (at + size > content.Length) throw new NotFollowed($"{named}: {size} bytes at offset {at} run past the end of {Sig(x)} ({content.Length} bytes)");
                     _values.Value(named, f, x, at, at + size);
                     p = at + size;
@@ -1374,12 +1426,13 @@ internal sealed partial class ItemLocator
                 }
                 if (block.Count == 1)
                 {
-                    // The subrecord whole: a byte of 255 in a record of a form version before 510, else a float; a uint32
-                    bool old = rule == "chance" && _raw.FormVersion < 510;
-                    int size = old ? 1 : 4;
+                    // The subrecord whole: the form the record XML names for the record's form version (a leveled list's
+                    // chance of none: one byte before 510, else a float); a uint32
+                    string form = rule == "chance" ? VersionedForm(f, _raw.FormVersion) ?? "float" : "uint32";
+                    int size = form is "uint8" or "uint8/255" ? 1 : 4;
                     if (content.Length != size) throw new NotFollowed($"{named}: {Sig(x)} holds {content.Length} bytes, not the {size} Mutagen's reader takes here");
-                    if (old) _values.Encoded(named, f, x, 0, 1, "U8", "/255");
-                    else _values.LaidOut(named, f, x, 0, 4, rule == "bool32" ? "U32" : "F32");
+                    if (rule == "bool32") _values.LaidOut(named, f, x, 0, 4, "U32");
+                    else if (!GiveStored(named, f, x, 0, size, form)) Unread(named, "stored in a form Mutagen's code turns into its value");
                     p = size;
                     last = f.Name;
                     continue;
@@ -1395,13 +1448,13 @@ internal sealed partial class ItemLocator
                 last = f.Name;
                 continue;
             }
-            if (f.Offset is int o && !f.OffsetRel) p = o;
+            if (f.Offset is int o && !f.OffsetRel) p = o + shift;
             // (a yes/no that is its subrecord's presence, Mutagen's boolAsMarker, is there with no bytes: a template's OBTF)
             if (p >= content.Length && !(f.Kind == "Bool" && f.Size == 0 && content.Length == 0)) break;
             // A step Mutagen's hand-written code reads (a component's BFCB text): nothing after it in the subrecord to find
-            if ((f.Kind == "CustomLogic" || f.Custom) && !Selectable(f) && !(_inRun && f.Custom && RunGenerated(f)) && i == block.Count - 1) { Unread(PathOf(prefix, f.Name), "read by Mutagen's hand-written code"); passed = true; break; }
+            if ((f.Kind == "CustomLogic" || f.Custom && !StepList(f) && !PlacedFill(f)) && !Selectable(f) && !(_inRun && f.Custom && RunGenerated(f)) && i == block.Count - 1) { Unread(PathOf(prefix, f.Name), "read by Mutagen's hand-written code"); passed = true; break; }
             // A value Mutagen reads by hand, when the schema places the next field: the walk goes on there
-            if ((f.Kind == "CustomLogic" || f.Custom) && !Selectable(f) && !(_inRun && f.Custom && RunGenerated(f)) && block[i + 1].Main.Offset is int && !block[i + 1].Main.OffsetRel) { Unread(PathOf(prefix, f.Name), "read by Mutagen's hand-written code"); passed = true; continue; }
+            if ((f.Kind == "CustomLogic" || f.Custom && !StepList(f) && !PlacedFill(f)) && !Selectable(f) && !(_inRun && f.Custom && RunGenerated(f)) && block[i + 1].Main.Offset is int && !block[i + 1].Main.OffsetRel) { Unread(PathOf(prefix, f.Name), "read by Mutagen's hand-written code"); passed = true; continue; }
             p = Field(x, content, p, block[i], f, map, gen, prefix);
             last = f.Name;
         }
@@ -1474,6 +1527,31 @@ internal sealed partial class ItemLocator
         return found.ToArray();
     });
 
+    static readonly ConcurrentDictionary<(SchemaModel, string), string[]?> AfterBreaksOf = new();
+
+    /// <summary>The field that stands first after each version break of an object with a Versioning
+    /// (<see cref="LinkByteWalker.AfterBreaks"/>).</summary>
+    internal static string[]? AfterBreaks(SchemaModel m, string obj) => AfterBreaksOf.GetOrAdd((m, obj), k =>
+    {
+        var fields = k.Item1.AllFields(k.Item2).Select(x => x.F).Where(f => f.Path == f.Name).ToList();
+        var d = fields.FirstOrDefault(f => f.Source != null && f.Kind == "Enum" && f.Enum != null && f.Name == "Versioning");
+        if (d == null || !k.Item1.Enums.TryGetValue(d.Enum!, out var members)) return null;
+        var breaks = fields.Where(f => f.Kind == "Break" && f.Object == d.Object && (f.OffsetRel || f.Subrecord == null)).ToList();
+        // (the enum has a member for each break and no other: Break0 …)
+        if (breaks.Count == 0 || members.Count != breaks.Count) return null;
+        var after = new string[breaks.Count];
+        for (int i = 0; i < breaks.Count; i++)
+        {
+            if (!members.Any(x => x.Name == "Break" + i.ToString(CultureInfo.InvariantCulture))) return null;
+            string? next = null;
+            for (int j = fields.IndexOf(breaks[i]) + 1; j < fields.Count && next == null && fields[j].Kind != "Break"; j++)
+                if (fields[j].Object == d.Object && !NoBytes(fields[j]) && fields[j].Kind != "CustomLogic") next = fields[j].Name;
+            if (next == null) return null;
+            after[i] = next;
+        }
+        return after;
+    });
+
     /// <summary>Gives a derived state value for data of <paramref name="length"/> bytes (the object's, or the block's).</summary>
     void GiveState(string path, DerivedState d, int length)
     {
@@ -1496,7 +1574,7 @@ internal sealed partial class ItemLocator
         string path = PathOf(prefix, f.Name);
         if (f.Custom && Selectable(f)) return SelectedObject(x, content, p, f, map, gen, path);
         // Inside a run, hand-written code may hand an object's subrecord to the object's generated reader (RunGenerated)
-        if ((f.Kind == "CustomLogic" || f.Custom) && !(f.Custom && _inRun && RunGenerated(f))) throw new NotFollowed($"{f.Name} is read by hand-written Mutagen code, so where it and the fields after it stand isn't known");
+        if ((f.Kind == "CustomLogic" || f.Custom && !StepList(f) && !PlacedFill(f)) && !(f.Custom && _inRun && RunGenerated(f))) throw new NotFollowed($"{f.Name} is read by hand-written Mutagen code, so where it and the fields after it stand isn't known");
         switch (f.Kind)
         {
             case "List" or "Array":
@@ -1752,8 +1830,9 @@ internal sealed partial class ItemLocator
 
     /// <summary>
     /// A value Mutagen's hand-written code reads from its subrecord by a rule the record XML states, which a value walk
-    /// gives with that rule: <c>chance</c>, a leveled list's ChanceNone, a byte of 255 before form version 510 and a
-    /// float from it on (layoutEncoding formVersion&lt;510:uint8/255;float; LeveledNpcBinaryCreateTranslation.GetChance);
+    /// gives with that rule: <c>chance</c>, a leveled list's ChanceNone, one byte before form version 510 and a float
+    /// from it on (layoutEncoding formVersion&lt;510:uint8;float, the byte the percentage itself; up to Mutagen
+    /// fixes.30 formVersion&lt;510:uint8/255;float, a byte of 255; LeveledNpcBinaryCreateTranslation.GetChance);
     /// <c>bool32</c>, a yes/no stored as a uint32 that isn't zero (a game setting's, layoutEncoding uint32!=0);
     /// <c>dropped</c>, an enum stored whole with bits Mutagen keeps elsewhere (layoutDroppedBits alone: an NPC's Flags
     /// without its PC level multiplier bit, a colour record's Flags), which whoever reads the value clears. Null for any
@@ -1762,10 +1841,50 @@ internal sealed partial class ItemLocator
     static string? StoredRule(FieldDef f)
     {
         if (!f.Custom || f.Kind == "CustomLogic" || f.Subrecord == null || f.LayoutBits != null || f.LayoutPresentWhen != null || f.LayoutGroup != null || f.LayoutSubrecord != null || f.LayoutOffset != null) return null;
-        if (f.Kind == "Float" && f.LayoutEncoding == "formVersion<510:uint8/255;float" && f.LayoutDroppedBits == null) return "chance";
+        if (f.Kind == "Float" && f.LayoutEncoding is "formVersion<510:uint8;float" or "formVersion<510:uint8/255;float" && f.LayoutDroppedBits == null) return "chance";
         if (f.Kind == "Bool" && f.LayoutEncoding == "uint32!=0" && f.LayoutDroppedBits == null) return "bool32";
         if (f.Kind == "Enum" && f.LayoutEncoding == null && f.LayoutDroppedBits != null && f.Size is 1 or 2 or 4) return "dropped";
         return null;
+    }
+
+    /// <summary>
+    /// The stored form of a value whose record XML gives one form below a form version and another from it on
+    /// (layoutEncoding <c>formVersion&lt;N:old;new</c>: an attack's HitCone, formVersion&lt;372:float*2;float), for a
+    /// record of <paramref name="formVersion"/>: <c>float</c>, <c>float*2</c>, <c>int32</c>, <c>uint8</c>,
+    /// <c>absent</c> (not in the file) … Null when the field's encoding isn't of that shape.
+    /// </summary>
+    static string? VersionedForm(FieldDef f, int formVersion)
+    {
+        const string head = "formVersion<";
+        if (f.LayoutEncoding is not { } e || !e.StartsWith(head, StringComparison.Ordinal)) return null;
+        int colon = e.IndexOf(':'), semi = e.IndexOf(';');
+        if (colon < 0 || semi < colon || semi != e.LastIndexOf(';')
+            || !int.TryParse(e.AsSpan(head.Length, colon - head.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int from)) return null;
+        return formVersion < from ? e[(colon + 1)..semi] : e[(semi + 1)..];
+    }
+
+    /// <summary>A float the record XML places and gives a stored form by the form version, each form four bytes a value
+    /// walk gives (<see cref="GiveStored"/>) or none (<c>absent</c>): Decode reads it by the record's form version.</summary>
+    static bool VersionedFloat(FieldDef f) => f.Kind == "Float" && Placed(f) && f.LayoutBits == null && f.LayoutDroppedBits == null && f.LayoutPresentWhen == null
+        && VersionedForm(f, 0) is "float" or "float*2" or "int32" or "absent" && VersionedForm(f, int.MaxValue) is "float" or "float*2" or "int32" or "absent";
+
+    /// <summary>A float in a stored form the record XML names for some form version (<see cref="VersionedForm"/>) that
+    /// a value walk gives: its bytes as they are (<c>float</c>), or with what Mutagen's code makes of the stored number
+    /// (<c>float*2</c>, twice it; <c>int32</c> and <c>uint8</c>, the number itself; <c>uint8/255</c>). False for any
+    /// other form (<c>absent</c>: Mutagen works the value out from other fields), any other field, or bytes of another
+    /// width than the form's.</summary>
+    bool GiveStored(string named, FieldDef f, int x, int at, int end, string form)
+    {
+        if (_values == null || f.Kind != "Float" || f.LayoutBits != null || f.LayoutDroppedBits != null || f.LayoutPresentWhen != null) return false;
+        switch (form)
+        {
+            case "float" when end - at == 4: _values.LaidOut(named, f, x, at, end, "F32"); return true;
+            case "float*2" when end - at == 4: _values.Encoded(named, f, x, at, end, "F32", "*2"); return true;
+            case "int32" when end - at == 4: _values.Encoded(named, f, x, at, end, "I32", "number"); return true;
+            case "uint8" when end - at == 1: _values.Encoded(named, f, x, at, end, "U8", "number"); return true;
+            case "uint8/255" when end - at == 1: _values.Encoded(named, f, x, at, end, "U8", "/255"); return true;
+            default: return false;
+        }
     }
 
     /// <summary>
@@ -1794,6 +1913,44 @@ internal sealed partial class ItemLocator
     static bool PlacedPlain(FieldDef d) => d.LayoutEncoding == null && d.LayoutBits == null && d.LayoutDroppedBits == null && d.LayoutPresentWhen == null && d.LayoutGroup == null
         && d.Kind is "FormLink" or "Enum" or "Int8" or "Int16" or "Int32" or "UInt8" or "UInt16" or "UInt32" or "Float" or "Bool";
 
+    /// <summary>The hand-written MOLM reader of Model and ArmorModel (MaterialSwapsLogic; Mutagen's MaterialSwapsBinary),
+    /// by the form version from which each MOLM is a count (2 bytes) and that many links: the first MOLM fills
+    /// MaterialSwaps, a second MaterialSwaps2, and a third ends the model. The XML gives both lists their recordType and
+    /// counterLength for readers like this one; the form versions are in Mutagen's code only (SwapsFrom 259; from 279 to
+    /// 348 a second list the game skips follows in the same MOLM). Below 259 a MOLM holds the material permutations,
+    /// which the walk leaves unread.</summary>
+    internal static readonly Dictionary<string, int> StepListsFrom = new(StringComparer.Ordinal) { ["MaterialSwapsLogic"] = 0x103 };
+
+    /// <summary>A list (or its entry) that a step of <see cref="StepListsFrom"/> fills as a count and links.</summary>
+    internal static bool StepList(FieldDef f) => f.Custom && f.FilledBy is { } by && StepListsFrom.ContainsKey(by) && f.Subrecord != null
+        && (f.Kind == "List" && f.CounterLength == 2 || f.InList && f.Kind == "FormLink");
+
+    /// <summary>The step itself (a parsing step, no value).</summary>
+    internal static bool StepOfLists(FieldDef f) => f.Kind == "CustomLogic" && StepListsFrom.ContainsKey(f.Name);
+
+    /// <summary>Steps whose fields the XML places by layoutOffset in one size of their subrecord, which the step reads
+    /// in another size too: the step's layoutSize (<see cref="FieldDef.LayoutSize"/>, Mutagen profiler.18 on; Spell's and
+    /// ObjectEffect's TailParse: the 27-byte SPIT and ENIT, the only form in Data, where at 36 bytes each one-byte value
+    /// is the low byte of four; MagicEffect's TargetTypeParse: the 136-byte DATA, 142 in the other form). The walk reads
+    /// the fields where the subrecord is exactly that long, and leaves them unread otherwise.</summary>
+    internal static bool PlacedFill(FieldDef f) => f.Custom && f.FilledBy != null && f.LayoutSize != null && f.LayoutOffsetNumber != null
+        && f.LayoutSubrecord == null && f.LayoutGroup == null && f.LayoutBits == null && f.LayoutPresentWhen == null && f.LayoutDroppedBits == null;
+
+    /// <summary>The step itself (a parsing step, no value).</summary>
+    internal static bool PlacedStep(FieldDef f) => f.Kind == "CustomLogic" && f.LayoutSize != null;
+
+    /// <summary>The armor addon's bone data reader (BoneDataLogic): its BoneDataModifiers are read as the XML's
+    /// genderEnumRecord reads a gendered list (BSMP, then the half's BNAM in a row), as before the reader took the
+    /// scale modifiers (BSMB, BSMS) too. Those stay unread.</summary>
+    internal static readonly Dictionary<string, (string Field, string Marker)> StepGenders = new(StringComparer.Ordinal) { ["BoneDataLogic"] = ("BoneDataModifiers", "BSMP") };
+
+    /// <summary>The gender subrecord of a gendered list a step of <see cref="StepGenders"/> fills.</summary>
+    internal static string? StepGender(FieldDef f) => f.Kind == "Gendered" && f.Custom && f.FilledBy is { } by && StepGenders.TryGetValue(by, out var sg) && sg.Field == f.Name ? sg.Marker : null;
+
+    /// <summary>Whether a record of this form version holds the step's lists as a count and links only.</summary>
+    static bool StepListsHold(FieldDef f, int formVersion) =>
+        f.FilledBy is { } by && StepListsFrom.TryGetValue(by, out int from) && formVersion >= from && formVersion is not (>= 0x117 and <= 0x15C);
+
     static string? StoredWhole(FieldDef f)
     {
         if (!f.Custom || f.Subrecord == null || f.LayoutEncoding is not { } enc) return null;
@@ -1819,7 +1976,7 @@ internal sealed partial class ItemLocator
 
     /// <summary>A gendered value whose halves follow a subrecord that says the gender (the XML's genderEnumRecord, C57 W3: an
     /// armor addon's BoneDataModifiers after BSMP): that subrecord's signature, or null.</summary>
-    static string? GenderBy(Group g) => g.Main.Kind == "Gendered" ? g.Main.GenderRecord : null;
+    static string? GenderBy(Group g) => g.Main.Kind == "Gendered" ? g.Main.GenderRecord ?? StepGender(g.Main) : null;
 
     /// <summary>
     /// A gendered value with a gender subrecord, by the rule Mutagen documents for genderEnumRecord (Code-Generation.md,
@@ -1858,11 +2015,39 @@ internal sealed partial class ItemLocator
         _values?.Object(path, KindName(obj, gen));
         int start = p;
         var groups = Groups(obj, map);
+        // The bytes only older forms have (FieldDef.OldBytes) before the fields so far: the schema's offsets are a
+        // current form's
+        int shift = 0;
         for (int i = 0; i < groups.Count; i++)
         {
             var g = groups[i];
             var f = g.Main;
-            if (f.Offset is int o && f.OffsetRel) p = start + o;
+            // A field only older forms have (the XML's Versioning action="Remove"): a newer record's data doesn't hold
+            // it, so it takes no bytes and the next field starts where it would have
+            if (f.BelowFormVersion is int below && _raw.FormVersion >= below) continue;
+            if (f.OldBytesAt(_raw.FormVersion) is int old and > 0) { shift += old; p += old; }
+            if (shift != 0 && f.LayoutOffset != null)
+                throw new NotFollowed($"{PathOf(path, f.Name)}: placed by Mutagen's code after bytes only the record's older form has");
+            // A field only newer forms have (Versioning action="Add"): an older record's data doesn't hold it, and what
+            // follows it stands earlier than the schema's places (a current form's)
+            if (f.FromFormVersion is int from && _raw.FormVersion < from)
+            {
+                if (f.Size is not int width) throw new NotFollowed($"{PathOf(path, f.Name)}: not in the record's older form, and the schema's places are a newer form's");
+                shift -= width;
+                continue;
+            }
+            if (f.Offset is int o && f.OffsetRel) p = start + o + shift;
+            // A value the record XML says isn't in the file at the record's form version (an attack's StrikeAngle before
+            // 372), which Mutagen works out from other fields: a value walk leaves it to Mutagen, and what stands after it
+            // too, which the schema places as the form version that has the value does
+            if (_values != null && Placed(f) && !Selectable(f) && VersionedForm(f, _raw.FormVersion) == "absent")
+            {
+                for (int j = i; j < groups.Count; j++)
+                    if (!NoBytes(groups[j].Main)) Unread(PathOf(path, groups[j].Name), "not in the file at the record's form version, or after such a value: Mutagen works it out");
+                foreach (var d in DerivedStates(_m, obj))
+                    if (d.Sig == null) Unread(PathOf(path, d.Def.Name), "its data holds a value that isn't in the file at the record's form version");
+                return p;
+            }
             if (p >= content.Length) break; // the subrecord ends before it (a version break): Mutagen leaves it out
             // A value Mutagen reads by hand where the layout attributes place it in the object's bytes
             if (Placed(f) && !Selectable(f))
@@ -1873,7 +2058,14 @@ internal sealed partial class ItemLocator
                 // A value Mutagen's code reads where the layout places it: its bytes there, when they are stored as they are
                 // (a value with bits Mutagen keeps elsewhere, the XML's layoutDroppedBits alone, is given: the field says
                 // which bits, and whoever reads the value clears them: a traversal's Flags in a component)
-                if (f.LayoutEncoding != null || f.LayoutBits != null) Unread(PathOf(path, f.Name), "stored in a form Mutagen's code turns into its value");
+                // A float the record XML gives one stored form below a form version and another from it on (an attack's
+                // HitCone, half the angle below 372; an effect's Area, a whole number below 222): given in the form the
+                // record's form version has, with what Mutagen's code makes of the stored number (GiveStored)
+                if (f.LayoutEncoding != null || f.LayoutBits != null)
+                {
+                    if (VersionedForm(f, _raw.FormVersion) is not { } form || !GiveStored(PathOf(path, f.Name), f, x, at, end, form))
+                        Unread(PathOf(path, f.Name), "stored in a form Mutagen's code turns into its value");
+                }
                 else if (end > at) _values?.Value(PathOf(path, f.Name), f, x, at, end);
                 p = Math.Max(p, end);
                 continue;
@@ -2338,7 +2530,8 @@ internal sealed partial class ItemLocator
                     case GroupKind.Single or GroupKind.StructObj or GroupKind.GenderedOne or GroupKind.ListArray:
                         // The block: the fields before this one in the same subrecord must be followed
                         string? stop = null;
-                        foreach (var b in Groups(obj, map).Where(x => x.Own == g.Own && x.Kind is GroupKind.Single or GroupKind.StructObj or GroupKind.GenderedOne or GroupKind.ListArray))
+                        // (the lists Mutagen's MOLM reader fills take a MOLM each: StepListsFrom)
+                        foreach (var b in Groups(obj, map).Where(x => x.Own == g.Own && x.Kind is GroupKind.Single or GroupKind.StructObj or GroupKind.GenderedOne or GroupKind.ListArray && !StepList(g.Main)))
                         {
                             if (b == g) break;
                             if (b.Main.Offset == null && Unfollowed(b.Main) is { } why) stop = $"after {b.Name}, which {why}";
@@ -2457,7 +2650,7 @@ internal sealed partial class ItemLocator
     {
         string path = PathOf(prefix, f.Name);
         // (a perk activity's text is read as stored, by ActivityText, GAPS S217)
-        string? why = stop ?? ((f.Kind == "CustomLogic" || f.Custom) && !IsActivityText(f) && LaidOutLink(f) == null && !Placed(f) && !Selectable(f) && !(_staticInRun && f.Custom && RunGenerated(f)) && !(_staticAll && (StoredWhole(f) != null || StoredEncoded(f) != null || StoredRule(f) != null || Thousandths(f))) ? "read by Mutagen's hand-written code" : null);
+        string? why = stop ?? ((f.Kind == "CustomLogic" || f.Custom && !StepList(f)) && !IsActivityText(f) && LaidOutLink(f) == null && !Placed(f) && !Selectable(f) && !(_staticInRun && f.Custom && RunGenerated(f)) && !(_staticAll && (StoredWhole(f) != null || StoredEncoded(f) != null || StoredRule(f) != null || Thousandths(f))) ? "read by Mutagen's hand-written code" : null);
         // An object whose kind a subrecord of its object picks (a bone modifier's Data, a colour record's): each kind by
         // its generated reader, from the field's own subrecord (LinkObject)
         if (_staticAll && stop == null && PickedBySubrecord(f) != null)
@@ -2502,7 +2695,8 @@ internal sealed partial class ItemLocator
                 return;
             default:
                 // A value walk gives a laid-out link and a value stored in another form as unread
-                if (_staticAll && why == null && StoredWhole(f) == null && StoredEncoded(f) == null && (LaidOutLink(f) != null || Placed(f) && (f.LayoutEncoding != null || f.LayoutBits != null || f.LayoutDroppedBits != null))) why = "read by Mutagen's hand-written code";
+                // (not a placed float in a stored form that goes by the form version: Decode gives it by the record's)
+                if (_staticAll && why == null && StoredWhole(f) == null && StoredEncoded(f) == null && !VersionedFloat(f) && (LaidOutLink(f) != null || Placed(f) && (f.LayoutEncoding != null || f.LayoutBits != null || f.LayoutDroppedBits != null))) why = "read by Mutagen's hand-written code";
                 if (Want(f)) Mark(reach, path, why);
                 return;
         }

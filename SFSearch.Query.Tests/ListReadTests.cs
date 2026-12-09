@@ -53,9 +53,9 @@ static class ListReadTests
         using var e = Fresh(c, "sql-lists");
 
         // 1. Cell_Traversals: the cells that hold XTV2, their traversals straight from the records
-        var a = Must(e.Run(new QueryRequest { Sql = "SELECT FormKey, Idx, \"From\", \"To\", UnknownVector, Traversal FROM Cell_Traversals", Plugins = new[] { P }, PageRows = 10_000_000, AllowHeavy = true }), "Cell_Traversals");
+        var a = Must(e.Run(new QueryRequest { Sql = "SELECT FormKey, Idx, \"From\", \"To\", JumpVector, Traversal FROM Cell_Traversals", Plugins = new[] { P }, PageRows = 10_000_000, AllowHeavy = true }), "Cell_Traversals");
         var cells = mod.EnumerateMajorRecords<ICellGetter>().Where(x => x.Traversals != null).ToList();
-        var want = cells.SelectMany(x => x.Traversals!.Select((t, i) => Row(x.FormKey, (long)i, Pt(t.From), Pt(t.To), Pt(t.UnknownVector), t.Traversal.IsNull ? null : t.Traversal.FormKey))).ToList();
+        var want = cells.SelectMany(x => x.Traversals!.Select((t, i) => Row(x.FormKey, (long)i, Pt(t.From), Pt(t.To), Pt(t.JumpVector), t.Traversal.IsNull ? null : t.Traversal.FormKey))).ToList();
         Same($"{P}: Cell_Traversals against Mutagen", Rows(a).Select(r => r.ToLowerInvariant()).ToList(), want.Select(r => r.ToLowerInvariant()).ToList(), ordered: false);
         string held = $"{cells.Count:N0} of the {mod.EnumerateMajorRecords<ICellGetter>().Count():N0} Cell records of {P} hold its subrecord (XTV2)";
         Check(a.Notes.Any(n => n.StartsWith("Cell_Traversals: " + held, StringComparison.Ordinal)) && a.Cost.Read.Any(r => r.StartsWith($"Cell_Traversals ({want.Count:N0} rows of {cells.Count:N0} records", StringComparison.Ordinal)),
@@ -68,9 +68,9 @@ static class ListReadTests
         said.Add("asked again, nothing read");
 
         // 3. A list in a list: the navmesh info map's traversals
-        var n = Must(e.Run(new QueryRequest { Sql = "SELECT FormKey, Idx, Idx2, CellOrObject, FromPosition, ToPosition, UnknownVector FROM NavigationMeshInfoMap_MapInfos_Traversals", Plugins = new[] { P }, PageRows = 10_000_000, AllowHeavy = true }), "NAVI traversals");
+        var n = Must(e.Run(new QueryRequest { Sql = "SELECT FormKey, Idx, Idx2, CellOrObject, FromPosition, ToPosition, JumpVector FROM NavigationMeshInfoMap_MapInfos_Traversals", Plugins = new[] { P }, PageRows = 10_000_000, AllowHeavy = true }), "NAVI traversals");
         var navi = mod.EnumerateMajorRecords<INavigationMeshInfoMapGetter>().SelectMany(x => x.MapInfos.SelectMany((m, i) => m.Traversals.Select((t, j) =>
-            Row(x.FormKey, (long)i, (long)j, t.CellOrObject.IsNull ? null : t.CellOrObject.FormKey, Pt(t.FromPosition), Pt(t.ToPosition), Pt(t.UnknownVector))))).ToList();
+            Row(x.FormKey, (long)i, (long)j, t.CellOrObject.IsNull ? null : t.CellOrObject.FormKey, Pt(t.FromPosition), Pt(t.ToPosition), Pt(t.JumpVector))))).ToList();
         Same($"{P}: NavigationMeshInfoMap_MapInfos_Traversals against Mutagen", Rows(n).Select(r => r.ToLowerInvariant()).ToList(), navi.Select(r => r.ToLowerInvariant()).ToList(), ordered: false);
         said.Add($"NAVI traversals {navi.Count:N0} rows");
 
@@ -81,7 +81,7 @@ static class ListReadTests
         using var j = Fresh(c, "sql-lists-json");
         // Every 25th entry's Json row for row (the whole 211 MB of JSON as rows would be most of this test's memory), and
         // every entry's JSON summed
-        const string cellJson = "SELECT FormKey, Idx, \"From\", \"To\", UnknownVector, Traversal, Json, json_type(json_object('j', Json), '$.j') FROM Cell_Traversals WHERE Idx % 25 = 0 ORDER BY FormKey, Idx";
+        const string cellJson = "SELECT FormKey, Idx, \"From\", \"To\", JumpVector, Traversal, Json, json_type(json_object('j', Json), '$.j') FROM Cell_Traversals WHERE Idx % 25 = 0 ORDER BY FormKey, Idx";
         const string cellJsonAll = "SELECT count(*), sum(length(Json)), total(json_type(json_object('j', Json), '$.j') = 'object'), count(DISTINCT Json) FROM Cell_Traversals";
         var (cj, cjFirst) = Paged(j, cellJson);
         Check(cjFirst.Notes.Any(x => x.StartsWith("Cell_Traversals: " + held, StringComparison.Ordinal) && x.Contains("taken out of each record's JSON", StringComparison.Ordinal)),
@@ -93,7 +93,7 @@ static class ListReadTests
         Check(sumJ.Cost.Read.Count == 0 && Rows(sumJ)[0] == Rows(sumW)[0] && Convert.ToInt64(sumJ.Rows[0][0], CultureInfo.InvariantCulture) == want.Count,
             $"every entry's JSON: {Rows(sumJ)[0]} against {Rows(sumW)[0]} read whole, Mutagen {want.Count:N0} entries");
         // Flags (a list of names, JSON): from the entries the table holds, nothing read again; then in a new scratch
-        const string cellFlags = "SELECT FormKey, Idx, Flags, json_type(json_object('f', Flags), '$.f'), Unknown2, Traversal FROM Cell_Traversals ORDER BY FormKey, Idx";
+        const string cellFlags = "SELECT FormKey, Idx, Flags, json_type(json_object('f', Flags), '$.f'), StartHeading, Traversal FROM Cell_Traversals ORDER BY FormKey, Idx";
         var (fj, fjFirst) = Paged(j, cellFlags);
         Check(fjFirst.Cost.Read.Count == 0, "Flags from the entries already read: " + string.Join(" / ", fjFirst.Cost.Read));
         var (fw, _) = Paged(whole, cellFlags);

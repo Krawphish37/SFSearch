@@ -124,15 +124,15 @@ static class EvidenceItems
             // ---- fixes.15 (C196): the places the XML gave only in a comment, now its attributes; a modification's layoutMap
             new("Starfield.esm", "078756", "Conditions[1].ComparisonValue", "a global as the comparison value (ConditionGlobal, CTDA offset 4)", "CTDA", 4, 4,
                 (r, b) => Link(reads, ((IConditionGlobalGetter)((IConstructibleObjectGetter)r).Conditions![1]).ComparisonValue.FormKey)),
-            new("Starfield.esm", "078756", "Conditions[1].Unknown2", "a condition's Unknown2 (CTDA offset 10)", "CTDA", 10, 2,
-                (r, b) => { ushort m = ((IConstructibleObjectGetter)r).Conditions![1].Unknown2; return (BinaryPrimitives.ReadUInt16LittleEndian(b) == m && m != 0, m.ToString(CultureInfo.InvariantCulture)); }),
+            new("Starfield.esm", "078756", "Conditions[1].Unused2", "a condition's Unused2 (CTDA offset 10)", "CTDA", 10, 2,
+                (r, b) => { ushort m = ((IConstructibleObjectGetter)r).Conditions![1].Unused2; return (BinaryPrimitives.ReadUInt16LittleEndian(b) == m && m != 0, m.ToString(CultureInfo.InvariantCulture)); }),
             new("Starfield.esm", "00B964", "Ranks[0].Effects[0].Modification", "an actor value modification (the function's number in DATA, layoutMap)", "DATA", 1, 1,
                 (r, b) => { var m = ((IPerkEntryPointModifyActorValueGetter)PerkEffect(r, 0)).Modification; return (b[0] == 14 && m == PerkEntryPointModifyActorValue.ModificationType.MultiplyOnePlusAVMult, m.ToString()); }),
             new("Starfield.esm", "0EA114", "Ranks[0].Effects[1].Conditions[1].Conditions[0].Data.FirstParameter", "condition inside a perk effect (PRKC CTDA)", "CTDA", 12, 4,
                 (r, b) => Link(reads, ((IHasKeywordConditionDataGetter)PerkEffect(r, 1).Conditions[1].Conditions[0].Data).FirstParameter.FormKey)),
             // ---- fixes.14: scene phases cut at their markers, the completion conditions between two NEXT (C183)
-            new("Starfield.esm", "005636", "Phases[7].CompletionConditions[1].Data.RunOnType", "a scene phase's completion condition (between two NEXT, C183)", "CTDA", 20, 4,
-                (r, b) => { var m = ((ISceneGetter)r).Phases[7].CompletionConditions[1].Data.RunOnType; return (U32(b) == (uint)m, m.ToString()); }),
+            new("Starfield.esm", "005636", "Phases[7].CompletionConditions[1].Data.RunOnType", "a scene phase's completion condition (between two NEXT, C183)", "CTDA", 20, 1,
+                (r, b) => { var m = ((ISceneGetter)r).Phases[7].CompletionConditions[1].Data.RunOnType; return (b[0] == (byte)m, m.ToString()); }),
             new("Starfield.esm", "005636", "Phases[7].CompletionConditions[0].Data.FirstParameter", "a link in a scene phase's completion condition", "CTDA", 12, 4,
                 (r, b) => Link(reads, ((IIsSceneActionCompleteConditionDataGetter)((ISceneGetter)r).Phases[7].CompletionConditions[0].Data).FirstParameter.FormKey)),
             new("Starfield.esm", "005636", "Phases[6].StartConditions[0].Data.FirstParameter", "a scene phase's start condition (before the first NEXT)", "CTDA", 12, 4,
@@ -146,8 +146,9 @@ static class EvidenceItems
                 (r, b) => { bool m = ((IWeatherGetter)r).Clouds[5].Enabled.GetValueOrDefault(); return (((b[0] & 0x20) == 0) == m, m.ToString()); }),
             new("Starfield.esm", "00015E", "DirectionalAmbientLightingColors.Day.DirectionalXPlus", "a weather's ambient color (the 2nd DALC, R G B A)", "DALC", 0, 4,
                 (r, b) => { var m = ((IWeatherGetter)r).DirectionalAmbientLightingColors!.Day.DirectionalXPlus; return (m.R == b[0] && m.G == b[1] && m.B == b[2] && m.A == b[3], m.ToString()); }),
-            new("Starfield.esm", "03E091", "WalkFootsteps[0]", "a footstep set's walk list (last in DATA, the counts in XCNT)", "DATA", 76, 4,
-                (r, b) => Link(reads, ((IFootstepSetGetter)r).WalkFootsteps[0].FormKey)),
+            // profiler.4: DATA is the whole array backwards, so the walk run's first FormID (at 76) is the list's last (of 9)
+            new("Starfield.esm", "03E091", "WalkFootsteps[8]", "a footstep set's walk list (last in DATA and back to front, the counts in XCNT)", "DATA", 76, 4,
+                (r, b) => Link(reads, ((IFootstepSetGetter)r).WalkFootsteps[8].FormKey)),
             new("Starfield.esm", "092CAC", "IdleAnimations.Animations[0]", "a package's idles (IDLA, after IDLF/IDLC/IDLT in any order)", "IDLA", 0, 4,
                 (r, b) => Link(reads, ((IPackageGetter)r).IdleAnimations!.Animations![0].FormKey)),
             new("Starfield.esm", "00118F", "VirtualMachineAdapter.Fragments[0].Stage", "a quest script fragment's stage (VMAD, after the scripts)", "VMAD", 66, 4,
@@ -173,12 +174,12 @@ static class EvidenceItems
             new("SFBGS003.esm", "00A924", "SnapLinks[2].Links[0].ParentNode", "a list inside a variable entry (its own 4-byte count)", "XSL1", 44, 4,
                 (r, b) => { uint m = ((IPlacedObjectGetter)r).SnapLinks![2].Links[0].ParentNode; return (U32(b) == m, m.ToString(CultureInfo.InvariantCulture)); }),
             // A planet's model component (XMPM): a counted list of texts with a 2-byte length, then entries holding texts
-            new("Starfield.esm", "03F59A", "Components[0].XMPM.UnknownStrings[0]", "a text entry with a 2-byte length (XMPM)", "XMPM", 4, 7,
-                (r, b) => { string m = Xmpm(r).UnknownStrings[0]; return (System.Text.Encoding.UTF8.GetString(b) == m, m); }),
-            new("Starfield.esm", "03F59A", "Components[0].XMPM.UnknownSubItems[0].Extension", "a zero-ended text after a length-prefixed one", "XMPM", 32, 4,
-                (r, b) => { string m = Xmpm(r).UnknownSubItems[0].Extension; return (System.Text.Encoding.UTF8.GetString(b).TrimEnd('\0') == m && b[^1] == 0, m); }),
-            new("Starfield.esm", "03F59A", "Components[0].XMPM.UnknownSubItems[0].FolderHash", "a value after texts in an entry", "XMPM", 36, 4,
-                (r, b) => { uint m = Xmpm(r).UnknownSubItems[0].FolderHash; return (U32(b) == m, m.ToString(CultureInfo.InvariantCulture)); }),
+            new("Starfield.esm", "03F59A", "Components[0].XMPM.MaterialPermutations[0].Name", "a text entry with a 2-byte length (XMPM)", "XMPM", 4, 7,
+                (r, b) => { string m = Xmpm(r).MaterialPermutations[0].Name; return (System.Text.Encoding.UTF8.GetString(b) == m, m); }),
+            new("Starfield.esm", "03F59A", "Components[0].XMPM.MaterialPermutations[0].Materials[0].Extension", "a zero-ended text after a length-prefixed one", "XMPM", 32, 4,
+                (r, b) => { string m = Xmpm(r).MaterialPermutations[0].Materials[0].Extension; return (System.Text.Encoding.UTF8.GetString(b).TrimEnd('\0') == m && b[^1] == 0, m); }),
+            new("Starfield.esm", "03F59A", "Components[0].XMPM.MaterialPermutations[0].Materials[0].FolderHash", "a value after texts in an entry", "XMPM", 36, 4,
+                (r, b) => { uint m = Xmpm(r).MaterialPermutations[0].Materials[0].FolderHash; return (U32(b) == m, m.ToString(CultureInfo.InvariantCulture)); }),
             // A planet's details (HNAM): eight texts with a 4-byte length, then fixed fields the schema gives no offset for
             new("Starfield.esm", "03F59A", "Details.Perihelion", "a value after eight length-prefixed texts (HNAM)", "HNAM", 66, 8,
                 (r, b) => { double m = ((IPlanetGetter)r).Details!.Perihelion; return (BinaryPrimitives.ReadDoubleLittleEndian(b) == m, m.ToString("R", CultureInfo.InvariantCulture)); }),
@@ -407,7 +408,7 @@ static class EvidenceItems
         Item(e, lc024, "Aliases[2].Collection[0].ReferenceAlias.Name", "ALID", 0, 13, 2, (b, _) => Text8(b, collection.Collection[0].ReferenceAlias.Name));
         // A quest's unused conditions: NEXT, then the conditions
         var patrol = e.Load("Starfield.esm", "0013A8");
-        Item(e, patrol, "UnusedConditions[1].Data.RunOnType", "CTDA", 20, 4, 1, (b, _) => Int(U32(b), (long)((IQuestGetter)patrol.Record).UnusedConditions![1].Data.RunOnType));
+        Item(e, patrol, "StoryManagerConditions[1].Data.RunOnType", "CTDA", 20, 1, 1, (b, _) => Int(b[0], (long)((IQuestGetter)patrol.Record).StoryManagerConditions![1].Data.RunOnType));
         // An instance naming rule's rule sets: the subrecords after UNAM, read by the generated reader of the class UNAM picks
         var innr = e.Load("Starfield.esm", "184BC1");
         var names = ((IArmorInstanceNamingRulesGetter)((IInstanceNamingRulesGetter)innr.Record).Rules!).Rules[0].Names;
@@ -454,7 +455,7 @@ static class EvidenceItems
         Item(e, region, "Weather.Weathers[0].Weather", "RDWT", 0, 4, 0, (b, reads) => Link(reads, ((IRegionGetter)region.Record).Weather!.Weathers![0].Weather.FormKey));
         // Components: a volume's items (VLMS) and a surface tree's pattern swap items (DAT2)
         var vol = e.Load("Starfield.esm", "13C557");
-        Item(e, vol, "Components[0].Items[0].Ender.Unknown2", "VLMS", 88, 4, 0, (b, _) => Float(b, ((IVolumesUnknownEnderTrioGetter)((IVolumesComponentGetter)((IStaticGetter)vol.Record).Components[0]).Items![0].Ender).Unknown2));
+        Item(e, vol, "Components[0].Items[0].Ender.HalfExtentY", "VLMS", 88, 4, 0, (b, _) => Float(b, ((IVolumesUnknownEnderTrioGetter)((IVolumesComponentGetter)((IStaticGetter)vol.Record).Components[0]).Items![0].Ender).HalfExtentY));
         var sftr = e.Load("Starfield.esm", "0478AD");
         Item(e, sftr, "Components[0].Data.Data[0].SurfacePattern", "DAT2", 4, 4, 0, (b, reads) => Link(reads, ((ISurfaceTreePatternSwapInfoComponentGetter)((ISurfaceTreeGetter)sftr.Record).Components[0]).Data!.Data[0].SurfacePattern.FormKey));
         // A race's biped objects: a dictionary, its entries in key order, as the package's RACE layout counts them
@@ -498,7 +499,7 @@ static class EvidenceItems
         tree.Components.Add(new SurfaceTreePatternSwapInfoComponent { Data = swap });
         var map = made.NavigationMeshInfoMaps.AddNew("sfs_s67_Navi");
         var info = new NavigationMapInfo { PathingCell = new NavmeshPathingCell { Crc = 1 } };
-        info.UnknownCrcs.Add(0xA1B2C3D4); info.UnknownCrcs.Add(0x01020304);
+        info.DynamicLinkedDoors.Add(new LinkedDoor { Type = 0xA1B2C3D4 }); info.DynamicLinkedDoors.Add(new LinkedDoor { Type = 0x01020304 });
         map.MapInfos.Add(info);
         var madePack = made.Packages.AddNew("sfs_s67_Package");
         madePack.OnBegin = new PackageEvent();
@@ -518,11 +519,11 @@ static class EvidenceItems
         Item(me, madeTree, "Components[0].Data.Data[1].Unknown2", "DAT2", 18, 4, 0, (b, _) => Int(U32(b), items[1].Unknown2 ?? 0));
         Item(me, madeTree, "Components[0].Data.Data[2].Unknown", "DAT2", 26, 1, 0, (b, _) => Int((sbyte)b[0], items[2].Unknown));
         var madeNavi = me.Load(made.ModKey.FileName, Id(map.FormKey));
-        var crcs = ((INavigationMeshInfoMapGetter)madeNavi.Record).MapInfos[0].UnknownCrcs;
-        var naviEv = me.Evidence(madeNavi, "MapInfos[0].UnknownCrcs[1]");
+        var crcs = ((INavigationMeshInfoMapGetter)madeNavi.Record).MapInfos[0].DynamicLinkedDoors;
+        var naviEv = me.Evidence(madeNavi, "MapInfos[0].DynamicLinkedDoors[1].Type");
         int crcAt = naviEv.Offset ?? -1;
-        Item(me, madeNavi, "MapInfos[0].UnknownCrcs[1]", "NVMI", crcAt, 4, 0, (b, _) => Int(U32(b), crcs[1]));
-        Check(crcAt > 0 && Bytes(naviEv.Slices.FirstOrDefault()?.FieldBytes ?? "").SequenceEqual(new byte[] { 0x04, 0x03, 0x02, 0x01 }), $"{madeNavi.Label}: UnknownCrcs[1] at offset {crcAt}");
+        Item(me, madeNavi, "MapInfos[0].DynamicLinkedDoors[1].Type", "NVMI", crcAt, 4, 0, (b, _) => Int(U32(b), crcs[1].Type));
+        Check(crcAt > 0 && Bytes(naviEv.Slices.FirstOrDefault()?.FieldBytes ?? "").SequenceEqual(new byte[] { 0x04, 0x03, 0x02, 0x01 }), $"{madeNavi.Label}: DynamicLinkedDoors[1].Type at offset {crcAt}");
         var madePackRec = me.Load(made.ModKey.FileName, Id(madePack.FormKey));
         Item(me, madePackRec, "OnBegin.Topics[0].Subtype", "PDTO", 4, 4, 0, (b, _) => (System.Text.Encoding.ASCII.GetString(b) == "ABCD", "ABCD"));
         return n;
@@ -608,7 +609,9 @@ static class EvidenceItems
         pack.OnBegin = new PackageEvent();
         pack.OnEnd = new PackageEvent();
         pack.OnEnd.Topics.Add(new TopicReferenceSubtype { Subtype = new RecordType("WXYZ") });
-        var topicData = new PackageDataTopic { Name = "Topic Input", TPIC = new byte[] { 1, 2, 3, 4 } };
+        // profiler.4: TPIC is a link to a dialog topic (PackageDataTopic.Topic), no longer four kept bytes
+        var topicData = new PackageDataTopic { Name = "Topic Input" };
+        topicData.Topic.SetTo(new Mutagen.Bethesda.Plugins.FormKey(made.ModKey, 0x9A1));
         topicData.Topics.Add(new TopicReferenceSubtype { Subtype = new RecordType("EFGH") });
         pack.Data[0] = topicData;
         pack.Data[1] = new PackageDataTarget { Name = "Odd Target", Type = PackageDataTarget.Types.SingleRef, Target = new PackageTargetUnknown { Type = 10, Data = 5 } };
@@ -627,7 +630,7 @@ static class EvidenceItems
         Check(order.Contains("ANAM PDTO TPIC", StringComparison.Ordinal) && order.Contains("POBA INAM POEA INAM PDTO", StringComparison.Ordinal), $"{mp.Label}: Mutagen wrote {order}");
         Item(me, mp, "OnEnd.Topics[0].Subtype", "PDTO", 4, 4, 1, (b, _) => (System.Text.Encoding.ASCII.GetString(b) == "WXYZ", ((ITopicReferenceSubtypeGetter)rp.OnEnd!.Topics[0]).Subtype.Type));
         var rTopic = (IPackageDataTopicGetter)rp.Data[0];
-        Item(me, mp, "Data[0].Value.TPIC", "TPIC", 0, 4, 0, (b, _) => (b.SequenceEqual(rTopic.TPIC!.Value.ToArray()), Convert.ToHexString(rTopic.TPIC!.Value.ToArray())));
+        Item(me, mp, "Data[0].Value.Topic", "TPIC", 0, 4, 0, (b, _) => ((BinaryPrimitives.ReadUInt32LittleEndian(b) & 0xFFFFFF) == rTopic.Topic.FormKey.ID && rTopic.Topic.FormKey.ID == 0x9A1, rTopic.Topic.FormKey.ToString()));
         Item(me, mp, "Data[0].Value.Topics[0].Subtype", "PDTO", 4, 4, 0, (b, _) => (System.Text.Encoding.ASCII.GetString(b) == "EFGH", ((ITopicReferenceSubtypeGetter)rTopic.Topics[0]).Subtype.Type));
         var odd = (IPackageTargetUnknownGetter)((IPackageDataTargetGetter)rp.Data[1]).Target!;
         // Since fixes.24 (C83): an unknown package target's Type at 0 of PTDA, its Data at 4. Kind 10: since fixes.28,
@@ -677,7 +680,7 @@ static class EvidenceItems
         Item("Starfield.esm", "00118F", "Aliases[1].Name", "ALID", 0, 18, 1, "Record QUST");
         Item("Starfield.esm", "2733E2", "NextAliasID", "ANAM", 0, 4, 0, "Record QUST");
         Item("Starfield.esm", "2733E2", "Aliases[2].Collection[0].ID", "ALCS", 0, 4, 0, "Record QUST");
-        Item("Starfield.esm", "0013A8", "UnusedConditions[1].Data.RunOnType", "CTDA", 20, 4, 1, "Record QUST");
+        Item("Starfield.esm", "0013A8", "StoryManagerConditions[1].Data.RunOnType", "CTDA", 20, 1, 1, "Record QUST");
         Item("Starfield.esm", "184BC1", "Rules.Rules[0].Names[2].Text", "WNAM", 0, 4, 2, "Record INNR");
         Item("SFBGS00D.esm", "07ADE1", "LnamEntries[1].ReferenceMod", "LNAM", 12, 4, 0, "Record LGDI");
         Item("SFBGS00D.esm", "07ADE1", "LnamEntries[1].Conditions[1].ComparisonValue", "CTDA", 4, 4, 3, "Record LGDI");
@@ -695,7 +698,7 @@ static class EvidenceItems
         Item("Starfield.esm", "3A6ABF", "Patrol.Topics[0].Reference", "PDTO", 4, 4, 0, "Record REFR");
         Item("Starfield.esm", "29EF0E", "NumTraversalFluffBytes", "XTV2", 104, 8, 0, "Record CELL");
         Item("Starfield.esm", "249FA5", "Weather.Weathers[0].Weather", "RDWT", 0, 4, 0, "Record REGN");
-        Item("Starfield.esm", "13C557", "Components[0].Items[0].Ender.Unknown2", "VLMS", 88, 4, 0, "AnyRecord BFCB");
+        Item("Starfield.esm", "13C557", "Components[0].Items[0].Ender.HalfExtentY", "VLMS", 88, 4, 0, "AnyRecord BFCB");
         Item("Starfield.esm", "0478AD", "Components[0].Data.Data[0].SurfacePattern", "DAT2", 4, 4, 0, "AnyRecord BFCB");
         Item("Starfield.esm", "00347D", "BipedObjects[3].Value.Name", "NAME", 0, 5, 3, "Record RACE");
         Item("SFBGS006.esm", "000FF1:Starfield.esm", "MapInfos[4].IslandData.Triangles[1]", "NVMI", 319, 6, 4, "Record NAVI");
@@ -833,7 +836,7 @@ static class EvidenceItems
             ["Flags"] = @"\Record Header\Record Flags", ["FormID"] = @"\Record Header\FormID", ["Version"] = @"\Record Header\Version Control Info 1",
             ["FormVersion"] = @"\Record Header\Form Version", ["Version2"] = @"\Record Header\Version Control Info 2",
             ["Stats.Version"] = @"\HEDR - Header\Version", ["Stats.NumRecords"] = @"\HEDR - Header\Number of Records", ["Stats.NextFormID"] = @"\HEDR - Header\Next Object ID",
-            ["Author"] = @"\CNAM - Author", ["Description"] = @"\SNAM - Description", ["Branch"] = @"\BNAM - Branch", ["InteriorCellCount"] = @"\INCC - Interior Cell Count", ["CHGL"] = @"\CHGL - Unknown",
+            ["Author"] = @"\CNAM - Author", ["Description"] = @"\SNAM - Description", ["Branch"] = @"\BNAM - Branch", ["InteriorCellCount"] = @"\INCC - Interior Cell Count", ["Changelist"] = @"\CHGL - Unknown",
             ["MasterReferences[*].Master"] = @"\Master Files\Master File\MAST - FileName", ["OverriddenForms[*]"] = @"\ONAM - Overridden Forms\Form #*",
             ["TransientTypes[*].FormType"] = @"\Transient Types (CK only)\TNAM - Transient Type\FormType", ["TransientTypes[*].Links[*]"] = @"\Transient Types (CK only)\TNAM - Transient Type\Unknown\Unknown #*",
         };
@@ -932,7 +935,7 @@ static class EvidenceItems
             Field(e, h, "Flags", null, 8, 4, 0, (b, _) => Num(U(b), (ulong)(int)m.Flags));
             Field(e, h, "MasterReferences[0].Master", "MAST", 0, 14, 0, (b, _) => Text0(b, m.MasterReferences[0].Master.FileName));
             Whole(e, h, "InteriorCellCount", "INCC", b => Num(U32(b), (ulong)(m.InteriorCellCount ?? -1)));
-            Whole(e, h, "CHGL", "CHGL", b => (b.AsSpan().SequenceEqual(m.CHGL!.Value.Span), RawRecord.Hex(m.CHGL!.Value.Span)));
+            Whole(e, h, "Changelist", "CHGL", b => Num(U32(b), (ulong)(m.Changelist ?? 0)));
         }
         // SFBGS006.esm: medium; its overridden forms (ONAM)
         {

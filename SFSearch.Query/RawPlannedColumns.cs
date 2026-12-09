@@ -5,8 +5,11 @@
 // CRC, parent (its kind by the Case the parent FormID picks), grid size and bounds; a traversal's FormID and the rest of
 // XTRV; a navmesh spline's reflection bytes; VMAD's version and object format before its scripts (a plan of the
 // subrecord's start, LayoutPlan.Partial). A value of a Case the bytes didn't pick is NULL (the object is of the other
-// kind); a value below its Versioning's form version is Mutagen's default (read as zero bytes); a Const is its value (a
-// navmesh's Versioning, Break0). A record whose bytes don't follow the layout goes to Mutagen.
+// kind); a value below its Versioning's form version is Mutagen's default (read as zero bytes); a Const is its value.
+// A value after a list whose entries differ in size (a navmesh's generation and finalize versions, after its grid
+// arrays) is placed by the plan that takes such lists (LayoutPlan's varying: true); an object's Versioning, which has
+// no bytes, is told by the field after each of its version breaks, there or not. A record whose bytes don't follow
+// the layout goes to Mutagen.
 using System.Buffers.Binary;
 using SFSearch.Records;
 using SFSearch.SchemaGen;
@@ -36,6 +39,10 @@ sealed partial class RawColumn
         /// <summary>A Const's value as bytes (null: none), and the bytes of Mutagen's default for a value not placed.</summary>
         public byte[]? Const;
         public required byte[] Zero;
+        /// <summary>For an object's Versioning (null: any other column): for each of its version breaks, in order, the
+        /// slots of the field that stands first after it, and the bytes of the value Mutagen sets when the data ended at
+        /// that break. The first break whose field isn't placed gives the value; none: zero.</summary>
+        public (int[][] After, byte[][] Value)? Breaks;
         /// <summary>Every slot of the value is in a Case of a kind (its path holds one): not placed, the object is another kind.</summary>
         public bool InCase;
         public bool AbsentIsNull;
@@ -73,6 +80,16 @@ sealed partial class RawColumn
                 else if (rel.StartsWith(field + ".", StringComparison.Ordinal)) inSub = rel[(field.Length + 1)..];
                 else continue;
                 if (LayoutPlan.Of(m, sub, out _) is not { } plan) continue;
+                // A plan that ends before the subrecord does (at a list whose entries differ in size: a navmesh's grid
+                // arrays) places what stands before that. A column it has nothing for (the navmesh's GenerationVersion
+                // after the arrays, its Versioning) is placed by the plan that takes such lists, when that one reads the
+                // whole subrecord
+                if (plan.Partial && !plan.Slots.Any(s => s.List < 0 && Unmarked(s.Path) == inSub) && LayoutPlan.Of(m, sub, out _, varying: true) is { Partial: false } whole) plan = whole;
+                // A Sub with no field holds values of the record itself: one that places nothing on this column's path is
+                // another record's subrecord (profiler.4: AnyRecord XWCN,XWCU, a cell's and a placed object's water
+                // currents, comes before AnyRecord NVNM and has no field), so the next layout is tried
+                if (field == null && !plan.Slots.Any(s => Unmarked(s.Path) == inSub || Unmarked(s.Path).StartsWith(inSub + ".", StringComparison.Ordinal)
+                        || inSub.StartsWith(Unmarked(s.Path) + ".", StringComparison.Ordinal))) continue;
                 // The Sub's object: absent with its subrecord; NULL when Mutagen's may be null, else read through Mutagen
                 bool absentIsNull = field == null ? false : schema.Model.Expand(type).FirstOrDefault(r => r.PlainPath == field)?.Def.Nullable == true;
                 var slots = plan.Slots;
@@ -98,12 +115,37 @@ sealed partial class RawColumn
                     return new RawColumn(c.Name, sub4, 0, 0, Form.Constant, absentIsNull, null, false, null) { _planned = pv };
                 }
                 var vals = Where(s => Unmarked(s.Path) == inSub && s.Kind is not ("Kind" or "Null"));
-                if (vals.Length == 0) return null;
+                if ((c.Row ?? c.FirstRow)?.Def is not { } def) return null;
+                Type? et = FlagsRaw.IsEnumKind(c.Kind) ? EnumType(type, rel) : null;
+                if (vals.Length == 0)
+                {
+                    // The object's Versioning, a value with no bytes (the version break its data ended at, which Mutagen's
+                    // generated reader sets as it stops there): by the field that stands first after each break, placed
+                    // or not, where the plan reads the whole subrecord (a navmesh's Break0: no GenerationVersion)
+                    if (plan.Partial || def.Name != "Versioning" || def.Source == null || et == null || c.VariantGuards.Count > 0 || LinkByteWalker.AfterBreaks(m, def.Object) is not { } after) return null;
+                    string obj = inSub[..^"Versioning".Length];
+                    int width = System.Runtime.InteropServices.Marshal.SizeOf(Enum.GetUnderlyingType(et));
+                    var afterSlots = new int[after.Count][];
+                    var values = new byte[after.Count][];
+                    for (int q = 0; q < after.Count; q++)
+                    {
+                        string next = obj + after[q];
+                        afterSlots[q] = Where(s => Unmarked(s.Path) == next && s.Kind is not ("Kind" or "Null" or "Const"));
+                        // (a field in a Case of a kind isn't there for another reason than the data's end)
+                        if (afterSlots[q].Length == 0 || afterSlots[q].Any(k => slots[k].Path.Contains('{'))) return null;
+                        if (!Enum.TryParse(et, "Break" + q.ToString(System.Globalization.CultureInfo.InvariantCulture), out object? member) || member == null) return null;
+                        long number = Convert.ToInt64(member, System.Globalization.CultureInfo.InvariantCulture);
+                        values[q] = new byte[width];
+                        for (int i = 0; i < width; i++) values[q][i] = (byte)(number >> (8 * i));
+                    }
+                    if (FormOf(c.Kind, width, et) is not Form.Enum) return null;
+                    pv.Breaks = (afterSlots, values); pv.Zero = new byte[width];
+                    return new RawColumn(c.Name, sub4, 0, width, Form.Enum, absentIsNull, et, !def.Nullable && def.Default == null,
+                        c.DefaultSql != null && !c.Nullable && DirectColumn.TryLiteral(c.DefaultSql, out var bv) ? bv : null) { _planned = pv };
+                }
                 var first = slots[vals[0]];
                 if (vals.Any(k => slots[k].Kind != first.Kind) || first.Encoding != null) return null;
                 pv.InCase = vals.All(k => slots[k].Path.Contains('{'));
-                if ((c.Row ?? c.FirstRow)?.Def is not { } def) return null;
-                Type? et = FlagsRaw.IsEnumKind(c.Kind) ? EnumType(type, rel) : null;
                 int size;
                 switch (first.Kind)
                 {
@@ -185,6 +227,17 @@ sealed partial class RawColumn
             return Outcome.Value;
         }
         foreach (int k in pv.Nulls) if (r.At[k] >= 0) return Outcome.Value;
+        if (pv.Breaks is { } breaks)
+        {
+            ReadOnlySpan<byte> state = pv.Zero;
+            for (int q = 0; q < breaks.After.Length; q++)
+            {
+                bool there = false;
+                foreach (int k in breaks.After[q]) there |= r.At[k] >= 0;
+                if (!there) { state = breaks.Value[q]; break; }
+            }
+            return Read(state, true, plugin, out value);
+        }
         int at = -1;
         foreach (int k in pv.Slots) if ((at = r.At[k]) >= 0) break;
         ReadOnlySpan<byte> b;

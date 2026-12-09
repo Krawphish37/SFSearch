@@ -115,11 +115,22 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         // 8,356 since the 2026-11-29 rerun (xecmp: placeholder flag names no evidence, a set of flags with no flag set no
         // pair, a sibling enum's flag name not taken): 32 gone, 8 made again (4 to another field, 4 by order instead of
         // name), 24 fewer (TheXecmpPlaceholderFixesAreRight)
-        Assert.Equal(8356, p.Rows);
-        Assert.Equal(996, fx.Result.PairRows.Count(x => x.Sig != "TES4" && x.XEditPath.StartsWith(@"\Record Header\", StringComparison.Ordinal)));
+        // 8,345 since the pairing was made again on Mutagen's profiler build (xecmp on 0.55.0-fixes.30 and on
+        // 0.55.0-profiler.6; what changes between the two, taken key by key): 195 pairs name another field (renames, XMPM's
+        // material permutations, a static's DNAM, a grouped pack-in), 21 gone (the old water current velocities, XLCD's
+        // Unknown, a scene phase fragment's flags, a race attack's Stagger ...), 10 new (an NPC's sounds, the record flag
+        // EditorGenerated of CELL and NPC_, XLCD's Unused ...)
+        // 8,372 since the pairing was made again whole on 0.55.0-profiler.17 (mg\work\pairs\rebuild-p17: the run's pairs,
+        // with the hand decisions laid on them): 27 more, 23 of them record flags that pair by name with the type's own
+        // MajorFlags now (STAT's Obstacle, TERM's Navmesh - Ground ...), 3 an activity's ConfigurationLinks, 1 a terminal
+        // menu text's CIS1; 6 pair a record flag with the type's MajorFlags instead of StarfieldMajorRecordFlags by order
+        Assert.Equal(8372, p.Rows);
+        // 1,021: 998 (996, and xEdit's "Unknown 22" for the record flag EditorGenerated of CELL and NPC_), and the 23 record
+        // flags above
+        Assert.Equal(1021, fx.Result.PairRows.Count(x => x.Sig != "TES4" && x.XEditPath.StartsWith(@"\Record Header\", StringComparison.Ordinal)));
         // Fewer paths than rows: each kind of a list's items has its own xEdit field for a field the kinds share (SCEN's
         // FX and Player Dialogue Sound since C218; a quest's reference and location aliases, J108)
-        Assert.Equal(8328, p.DistinctPaths);
+        Assert.Equal(8344, p.DistinctPaths);
         // One pair is left unmatched: MGEF's 1st Assoc. Item on a hand-written property (PairsIntoMutagensOwnProperties...)
         Assert.Equal(1, p.Reasons.Values.Sum());
         // The pairs file gives Mutagen's current names (J95: the pairing rerun on fixes.19). Until J95, 229 pairs named
@@ -134,8 +145,9 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         Assert.Equal("GravityScale", Pair("WRLD", @"\GNAM - Gravity Scale").MutagenPath);
         Assert.Equal("Spline.SplineRadius", Pair("REFR", @"\XBSD - Bendable Spline\Thickness").MutagenPath);
         // every sound reference's Start Form (71 in 35 record types, EventMapping until C218), SCEN's Player Dialogue sound
-        // (WED0 until C218) and its Radio voice override (J108)
-        Assert.Equal(73, fx.Result.PairRows.Count(x => x.MutagenPath.EndsWith(".EventForm", StringComparison.Ordinal) && x.Match == "exact"));
+        // (WED0 until C218) and its Radio voice override (J108); 74 with an NPC's sounds (CS3S, which Mutagen's profiler
+        // build reads)
+        Assert.Equal(74, fx.Result.PairRows.Count(x => x.MutagenPath.EndsWith(".EventForm", StringComparison.Ordinal) && x.Match == "exact"));
         Assert.DoesNotContain(fx.Result.PairRows, x => x.MutagenPath is "TNAM" or "GNAM" || x.MutagenPath.Contains(".WED0.", StringComparison.Ordinal)
             || x.MutagenPath.EndsWith(".EventMapping", StringComparison.Ordinal) || x.MutagenPath.EndsWith("Spline.Thickness", StringComparison.Ordinal));
         int byName = p.Exact + p.Flag + p.Component + p.Bytes + p.Count + p.WholeValue;
@@ -158,18 +170,20 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         string? XEditName(string enumName, string member) =>
             fx.Sql($"SELECT XEditName FROM Enums WHERE Enum = '{enumName}' AND Member = '{member}'")[0][0] as string;
         // DEST: Health s32, Stage Count u8, Flags u8 at +5, wbUnused(2) at +6. The whole Flags with no flag set took
-        // Destructible.Data.Unknown (+6) by order
+        // Destructible.Data.Unknown (+6) by order. The profiler build names those two bytes Unused
         Assert.Null(Pair("ACTI", @"\Destructible\DEST - Header\Flags"));
         Assert.Null(Pair("MSTT", @"\Destructible\DEST - Header\Flags"));
-        Assert.NotEqual("Flags", fx.Sql("SELECT XEdit FROM ObjectFields WHERE Object = 'DestructibleData' AND Name = 'Unknown'")[0][0] as string);
-        // PKDT's interrupt flags: xEdit numbers its placeholders from 1 (0x1000 "Unknown 13"), Mutagen by bit (Unknown12)
-        Assert.Equal("Unknown 9", XEditName("Package.InterruptFlag", "Unknown8"));
-        Assert.Equal("Unknown 13", XEditName("Package.InterruptFlag", "Unknown12"));
-        Assert.Equal("Unknown 14", XEditName("Package.InterruptFlag", "Unknown13"));
-        Assert.Equal("Unknown 15", XEditName("Package.InterruptFlag", "Unknown14"));
-        Assert.Equal("Unknown 16", XEditName("Package.InterruptFlag", "Unknown15"));
+        Assert.NotEqual("Flags", fx.Sql("SELECT XEdit FROM ObjectFields WHERE Object = 'DestructibleData' AND Name = 'Unused'")[0][0] as string);
+        // PKDT's interrupt flags: xEdit numbers its placeholders from 1 (0x1000 "Unknown 13"), Mutagen by bit (Unused12
+        // in the profiler build's Package.cs, Unknown12 before)
+        Assert.Equal("Unknown 9", XEditName("Package.InterruptFlag", "Unused8"));
+        Assert.Equal("Unknown 13", XEditName("Package.InterruptFlag", "Unused12"));
+        Assert.Equal("Unknown 14", XEditName("Package.InterruptFlag", "Unused13"));
+        Assert.Equal("Unknown 15", XEditName("Package.InterruptFlag", "Unused14"));
+        Assert.Equal("Unknown 16", XEditName("Package.InterruptFlag", "Unused15"));
         // INFO ENAM bit 9 is "Force All Children Random" only on an INFO group, Mutagen's DialogResponses.InfoFlag
-        Assert.NotEqual("Force All Children Random", XEditName("DialogResponses.Flag", "Unknown9"));
+        // (DialogResponses.Flag's bit 9 was Unknown9 until the profiler build named it ForceSubtitle)
+        Assert.NotEqual("Force All Children Random", XEditName("DialogResponses.Flag", "ForceSubtitle"));
         // A whole set of flags with no flag set no longer pairs with padding (XESP, XLOC, PKDT) or Mutagen's own bookkeeping
         Assert.Null(Pair("ACHR", @"\XESP - Enable State Parent\Flags"));
         Assert.Null(Pair("PACK", @"\PKDT - Pack Data\General Flags"));
@@ -288,11 +302,16 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         int versioning = objects.Count(o => Kids(FieldsOf(o), "Break").Any());
         int dataStates = objects.Sum(o => Kids(FieldsOf(o), "Data").Count(d => Kids(FieldsOf(d), "Break").Any() || Kids(FieldsOf(d), "Range").Any() || d.Attribute("optional")?.Value == "true"));
         // fixes.20 (C55) gave Key, Static, StaticCollection, LeveledBaseForm, Region, BiomeMarker, GenericBaseForm, Star and Projectile their MajorFlags: 42 -> 51
-        Assert.Equal((51, 13, 10), (majorFlag, versioning, dataStates));
+        // Mutagen's profiler build: 14 objects with a Break (FurnitureAssociatedForm and WaterCurrent new; MagicEffectSound's
+        // gone, its ESSH read by TypeParse) and 8 data blocks with a state (a magic effect's DATA and a static's DNAM have no
+        // Break any more: TargetTypeParse reads DATA's two forms, and DNAM is the two leaf values alone)
+        // profiler.15: LocationReferenceType's MustBeUnique (52 major flags), and a static part's ONAM, whose second form
+        // ID is optional (9 data blocks with a state)
+        Assert.Equal((52, 14, 9), (majorFlag, versioning, dataStates));
         Assert.Equal(majorFlag, fx.Scalar("SELECT count(*) FROM ObjectFields WHERE Name = 'MajorFlags' AND Source IS NOT NULL"));
         Assert.Equal(versioning, fx.Scalar("SELECT count(*) FROM ObjectFields WHERE Name = 'Versioning' AND Source IS NOT NULL AND Ord = 1"));
         Assert.Equal(dataStates, fx.Scalar("SELECT count(*) FROM ObjectFields WHERE Name LIKE '%DataTypeState' AND Source IS NOT NULL"));
-        Assert.Equal(77L, fx.Scalar("SELECT count(*) FROM ObjectFields WHERE Source IS NOT NULL"));
+        Assert.Equal(78L, fx.Scalar("SELECT count(*) FROM ObjectFields WHERE Source IS NOT NULL")); // 77 - 3 + 2, and profiler.15's two
         // From Mutagen's property manifest (C60 W6), not the generator's rules applied again. Since fixes.24 (C80, GAPS S171
         // fixed) each Loqui field of a block has its own place: MovementData's speeds and BiomeBTPS's items run one after
         // another (the build fails on places that overlap)
@@ -312,8 +331,10 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         // Each is a field of the right object, with the compiled enum and its members
         Assert.Equal(new object?[] { "Enum", "Weapon.MajorFlag", null, null }, fx.Sql("SELECT Kind, Enum, Subrecord, Offset FROM ObjectFields WHERE Object = 'Weapon' AND Path = 'MajorFlags'")[0]);
         Assert.True(fx.Scalar("SELECT count(*) FROM Enums WHERE Enum = 'Weapon.MajorFlag'") > 0);
-        Assert.Equal(new object?[] { "Enum", "Static.DNAMDataType" }, fx.Sql("SELECT Kind, Enum FROM ObjectFields WHERE Object = 'Static' AND Path = 'DNAMDataTypeState'")[0]);
-        Assert.Equal(new object?[] { "Enum", "MagicEffect.DATADataType" }, fx.Sql("SELECT Kind, Enum FROM ObjectFields WHERE Object = 'MagicEffect' AND Path = 'DATADataTypeState'")[0]);
+        // (Static's DNAM and MagicEffect's DATA were the examples until Mutagen's profiler build took their Break away)
+        Assert.Equal(new object?[] { "Enum", "BendableSpline.DNAMDataType" }, fx.Sql("SELECT Kind, Enum FROM ObjectFields WHERE Object = 'BendableSpline' AND Path = 'DNAMDataTypeState'")[0]);
+        Assert.Equal(new object?[] { "Enum", "LightingTemplate.DATADataType" }, fx.Sql("SELECT Kind, Enum FROM ObjectFields WHERE Object = 'LightingTemplate' AND Path = 'DATADataTypeState'")[0]);
+        Assert.Equal(0L, fx.Scalar("SELECT count(*) FROM ObjectFields WHERE (Object = 'Static' AND Path = 'DNAMDataTypeState') OR (Object = 'MagicEffect' AND Path = 'DATADataTypeState')"));
         Assert.Contains("Absent", fx.Sql("SELECT Note FROM ObjectFields WHERE Path = 'DAT2DataTypeState'")[0][0] as string);
         Assert.Equal(new object?[] { "Bool", "Bool" }, fx.Sql("SELECT a.Kind, b.Kind FROM ObjectFields a, ObjectFields b WHERE a.Object = 'MajorRecord' AND a.Path = 'IsCompressed' AND b.Object = 'MajorRecord' AND b.Path = 'IsDeleted'")[0]);
         Assert.Equal(1L, fx.Scalar("SELECT count(*) FROM Fields WHERE Type = 'Npc' AND Path = 'IsCompressed'"));
@@ -382,7 +403,8 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         // fixes.17 (C221): a half-precision float is a Half of 2 bytes; AreaLight.Unused was a UInt16 at 14
         Assert.Equal(new object?[] { "Half", 14L, 2L }, fx.Sql("SELECT Kind, Offset, Size FROM ObjectFields WHERE Object = 'AreaLight' AND Path = 'Unused'")[0]);
         Assert.Equal(4L, fx.Sql("SELECT count(*) FROM ObjectFields WHERE Object = 'TraversalReference' AND Kind = 'Half' AND Size = 2")[0][0]);
-        Assert.Equal("after:Traversal", fx.Sql("SELECT LayoutOffset FROM ObjectFields WHERE Object = 'TraversalReference' AND Path = 'Unknown2'")[0][0]);
+        // The first of the four halves after the traversal's link: StartHeading (Unknown2 until the profiler build named them)
+        Assert.Equal("after:Traversal", fx.Sql("SELECT LayoutOffset FROM ObjectFields WHERE Object = 'TraversalReference' AND Path = 'StartHeading'")[0][0]);
     }
 
     [Fact]
@@ -591,11 +613,12 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         Assert.Contains("Mutagen's layout: offset 0, bits 5-7", (string)fx.Sql("SELECT Note FROM ObjectFields WHERE Object = 'Condition' AND Path = 'CompareOperator'")[0][0]!);
 
         // C196 (fixes.15, GAPS Part 2 row 33): the places the XML's comment gave only in words are attributes now: the
-        // comparison value at 4, the function's number at 8 (on the FunctionParse step, 2 bytes), Unknown2 at 10; a
+        // comparison value at 4, the function's number at 8 (on the FunctionParse step, 2 bytes), Unused2 (Unknown2 until
+        // the profiler build) at 10; a
         // ModifyValue perk effect's Modification is the entry point function's number in DATA, mapped
         Assert.Equal(new object?[] { "4", "4" }, fx.Sql("SELECT a.LayoutOffset, b.LayoutOffset FROM ObjectFields a, ObjectFields b WHERE a.Object = 'ConditionFloat' AND a.Path = 'ComparisonValue' AND b.Object = 'ConditionGlobal' AND b.Path = 'ComparisonValue'")[0]);
         Assert.Equal(new object?[] { "CustomLogic", "8", "uint16" }, fx.Sql("SELECT Kind, LayoutOffset, LayoutEncoding FROM ObjectFields WHERE Object = 'Condition' AND Path = 'FunctionParse'")[0]);
-        Assert.Equal("10", fx.Sql("SELECT LayoutOffset FROM ObjectFields WHERE Object = 'Condition' AND Path = 'Unknown2'")[0][0]);
+        Assert.Equal("10", fx.Sql("SELECT LayoutOffset FROM ObjectFields WHERE Object = 'Condition' AND Path = 'Unused2'")[0][0]);
         foreach (var o in new[] { "PerkEntryPointModifyValue", "PerkEntryPointModifyValues" })
             Assert.Equal(new object?[] { "DATA", "1", "1:Set,2:Add,3:Multiply" }, fx.Sql($"SELECT LayoutSubrecord, LayoutOffset, LayoutMap FROM ObjectFields WHERE Object = '{o}' AND Path = 'Modification'")[0]);
         Assert.Equal("5:AddAVMult,12:SetToAVMult,13:MultiplyAVMult,14:MultiplyOnePlusAVMult", fx.Sql("SELECT LayoutMap FROM ObjectFields WHERE Object = 'PerkEntryPointModifyActorValue' AND Path = 'Modification'")[0][0]);
@@ -609,9 +632,11 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         // Headers and a TES4 Record) and NPC_'s race overrides with a SoundReference define
         // fixes.24 (C84, C86): AnyRecord NVNM, XTRV, XCZR/XCZC/XCZA and XNSE, Record SFTR, Define Reflection
         // fixes.27 (dev): Define PackageFlagsOverride (a package branch's PFO2)
-        Assert.Equal(new Dictionary<string, long> { ["AnyRecord"] = 6, ["Define"] = 14, ["Header"] = 2, ["Record"] = 32 }, kinds);
+        // the profiler build: AnyRecord XWCN,XWCU (water currents, on CELL and REFR; laid out on its own because the pair
+        // sits before or after a cell's XTV2); NPC_'s sounds went into the existing NPC_ Record
+        Assert.Equal(new Dictionary<string, long> { ["AnyRecord"] = 7, ["Define"] = 14, ["Header"] = 2, ["Record"] = 32 }, kinds);
         var m = SchemaDb.Load(fx.Db).Model;
-        Assert.Equal(54, m.HandLayouts.Count);
+        Assert.Equal(55, m.HandLayouts.Count);
         var perk = m.HandLayouts.Single(h => h.Kind == "Record" && h.Sig == "PERK");
         Assert.Equal("Perk", perk.Object);
         Assert.Equal(2, perk.Element.Descendants("Segments").Count());
@@ -881,7 +906,8 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         object?[] Row(string sig, string path) => fx.Sql($"SELECT Readable, XEdit FROM Fields WHERE Sig = '{sig}' AND PlainPath = '{path}' LIMIT 1")[0];
         Assert.Equal(new object?[] { "Flags", @"\RECF - Unknown" }, Row("COBJ", "Flags"));
         Assert.Equal(new object?[] { "Start Scene Phase Index", @"\INTV - Unknown" }, Row("INFO", "StartScenePhaseIndex"));
-        Assert.Equal(new object?[] { "CHGL", @"\CHGL - Unknown" }, Row("TES4", "CHGL"));
+        // (TES4's CHGL is Changelist since Mutagen's profiler build: its own name still stands where xEdit says Unknown)
+        Assert.Equal(new object?[] { "Changelist", @"\CHGL - Unknown" }, Row("TES4", "Changelist"));
         Assert.Equal(new object?[] { "Flags", "Unknown" }, fx.Sql("SELECT Readable, XEdit FROM ObjectFields WHERE Object = 'ConstructibleObject' AND Path = 'Flags'")[0]);
         // A real xEdit name stays the readable name: J64's sets of flags (other non-names: XEditsNonNamesGiveWayToABetterOwnName)
         Assert.Equal("Flags", Row("ACHR", "XalgFlags")[0]);
@@ -931,13 +957,17 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         // Numbered "Unknown #*": a real own name wins; a signature ("NAM4", "QDU Ps" from QDUPs) is no better
         Assert.Equal(new object?[] { "Connections", @"\FNAM - Connections\Unknown #*" }, Row("SFBK", "Connections[*]"));
         Assert.Equal("Links", Row("TES4", "TransientTypes[*].Links[*]")[0]);
-        Assert.Equal("Unknown Strings", Row("PNDT", "Components[*].XMPM.UnknownStrings[*]")[0]);
-        Assert.Equal("Unknown #*", Row("WTHR", "NAM4[*]")[0]);
-        Assert.Equal("Unknown #*", Row("QUST", "QDUPs[*]")[0]);
-        // "Unused": MOVT's Sprint wins; Mutagen's "Unknown" is no better
+        // Mutagen's profiler build gave these fields names of their own, which win over xEdit's "Unknown #*": a planet
+        // model's material permutation names (XMPM's UnknownStrings before), a weather's UnusedNAM4 (NAM4 before, which
+        // was no better than "Unknown #*") and a quest's Dialogue (QDUPs before, likewise)
+        Assert.Equal(new object?[] { "Name", @"\Base Form Components\Component\Component Data - Planet Model\XMPM - Unknown\Unknown\Unknown #*" }, Row("PNDT", "Components[*].XMPM.MaterialPermutations[*].Name"));
+        Assert.Equal(new object?[] { "Unused NAM4", @"\NAM4 - Unknown\Unknown #*" }, Row("WTHR", "UnusedNAM4[*]"));
+        Assert.Equal(new object?[] { "Dialogue", @"\QDUP - Dialogue\Unknown #*" }, Row("QUST", "Dialogue[*]"));
+        // "Unused": MOVT's Sprint wins, and so does Stand (Mutagen's "Unknown" until its profiler build, which was no
+        // better than "Unused"); a faction's vendor values' Unused is Unused by either name
         Assert.Equal(new object?[] { "Sprint", @"\SPED - Movement Data\Max Speed Back\Unused" }, Row("MOVT", "MovementData.MaxSpeedBack.Sprint"));
-        Assert.Equal("Unused", Row("MOVT", "MovementData.MaxSpeedForward.Unknown")[0]);
-        Assert.Equal("Unused", Row("FACT", "VendorValues.Unknown")[0]);
+        Assert.Equal(new object?[] { "Stand", @"\SPED - Movement Data\Max Speed Forward\Unused" }, Row("MOVT", "MovementData.MaxSpeedForward.Stand"));
+        Assert.Equal("Unused", Row("FACT", "VendorValues.Unused")[0]);
         Assert.Equal(new object?[] { "Sprint", "Unused" }, fx.Sql("SELECT Readable, XEdit FROM ObjectFields WHERE Object = 'MovementSpeeds' AND Path = 'Sprint'")[0]);
         // WRLD's LodWaterHeight is the record's NAM4, xEdit's LOD Water Height: no longer paired with the planet content
         // manager component's NAM4 "Debug Color\Unused" (a wrong pair, fixed in the coverage project's xecmp, 2026-11-15)
@@ -962,7 +992,7 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         // A reference parameter (still a FormLinkOrIndex): xEdit's name; a keyword parameter (a FormLink since fixes.29): none
         Assert.Contains("- Readable name: First Parameter (Mutagen's name spaced out: xEdit calls it \"CTDA\"", fx.Describe("GetDistanceConditionData.FirstParameter").Text);
         Assert.Contains("- Readable name: First Parameter (Mutagen's name spaced out; no checked xEdit pair)", fx.Describe("BiomeHasKeywordConditionData.FirstParameter").Text);
-        Assert.Contains("- Readable name: Unused (xEdit's name", fx.Describe("VendorValues.Unknown").Text);
+        Assert.Contains("- Readable name: Unused (xEdit's name", fx.Describe("VendorValues.Unused").Text); // VendorValues.Unknown until Mutagen's profiler build
     }
 
     [Fact]
@@ -1026,7 +1056,10 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         }
         Assert.Equal(4L, fx.Sql("SELECT CounterLength FROM ObjectFields WHERE Object = 'PlacedObject' AND Path = 'SnapLinks'")[0][0]);
         Assert.Equal(4L, fx.Sql("SELECT CounterLength FROM ObjectFields WHERE Object = 'SnapLink' AND Path = 'Links'")[0][0]);
-        Assert.Equal(2L, fx.Sql("SELECT CounterLength FROM ObjectFields WHERE Object = 'PlanetModelComponentXMPM' AND Path = 'UnknownStrings'")[0][0]);
+        // XMPM since Mutagen's profiler build: a 2-byte count of material permutations, each a name and its own 2-byte-counted
+        // list of materials (before: UnknownStrings and UnknownSubItems side by side, each with a 2-byte count)
+        Assert.Equal(2L, fx.Sql("SELECT CounterLength FROM ObjectFields WHERE Object = 'PlanetModelComponentXMPM' AND Path = 'MaterialPermutations'")[0][0]);
+        Assert.Equal(2L, fx.Sql("SELECT CounterLength FROM ObjectFields WHERE Object = 'PlanetModelMaterialPermutation' AND Path = 'Materials'")[0][0]);
         Assert.Equal(4L, fx.Sql("SELECT CounterLength FROM ObjectFields WHERE Object = 'Weapon' AND Path = 'Keywords'")[0][0]); // counted by KSIZ
         Assert.Contains("- Its count: 4 bytes before the entries.", fx.Describe("PlacedObject.SnapLinks").Text);
         Assert.Contains("- Its count is a 4-byte counter subrecord.", fx.Describe("Weapon.Keywords").Text);
@@ -1043,20 +1076,38 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         foreach (var (form, n) in byForm)
             Assert.Equal(n, fx.Scalar($"SELECT count(*) FROM ObjectFields WHERE TextForm = '{form}' AND {OneRowPerElement} AND Object NOT IN ('MajorRecord', 'MasterReference')")); // their EDID and MAST are written by hand
         Assert.Equal(0, fx.Scalar("SELECT count(*) FROM ObjectFields WHERE (TextForm IS NOT NULL) <> (Kind IN ('String', 'AssetLink'))"));
-        Assert.Equal("PrependLengthUShort", fx.Sql("SELECT TextForm FROM ObjectFields WHERE Object = 'PlanetModelComponentXMPMSubItem' AND Path = 'ResourceID'")[0][0]);
+        // MeshPart: ResourceID until Mutagen's profiler build renamed it (the text is such as planet_mesh:0)
+        Assert.Equal("PrependLengthUShort", fx.Sql("SELECT TextForm FROM ObjectFields WHERE Object = 'PlanetModelComponentXMPMSubItem' AND Path = 'MeshPart'")[0][0]);
         Assert.Equal("NullTerminate", fx.Sql("SELECT TextForm FROM ObjectFields WHERE Object = 'PlanetModelComponentXMPMSubItem' AND Path = 'Extension'")[0][0]);
         Assert.Equal("PrependLengthWithNullIfContent", fx.Sql("SELECT TextForm FROM ObjectFields WHERE Object = 'PlanetDetails' AND Path = 'SpectralClass'")[0][0]);
-        Assert.Contains("| ResourceID |  | String @0 | Resource:ID | stored with a 2-byte length before it |", fx.Describe("PlanetModelComponentXMPMSubItem").Text);
+        Assert.Contains("| MeshPart |  | String @0 | Resource:ID | stored with a 2-byte length before it |", fx.Describe("PlanetModelComponentXMPMSubItem").Text);
     }
 
     [Fact]
     public void HandReadFieldsHaveNoOffsetAndTheirObjectsNameTheCode()
     {
-        // No field Mutagen's generated reader skips (binary="NoGeneration") has an offset
-        Assert.Equal(0, fx.Scalar("SELECT count(*) FROM ObjectFields f WHERE f.Offset IS NOT NULL AND f.Note LIKE 'read by hand-written Mutagen code%' AND f.Kind <> 'CustomLogic'"));
-        // A condition's CTDA: the places Mutagen's property manifest gives (C60 W6): the byte its Flags reader reads (0), Unknown1
-        // (1-3) and the step that reads the rest (4); none of the XML-order ones (CompareOperator 0, Flags 4, Data.RunOnType 0, …)
-        Assert.Equal(new object?[] { "Flags", 0L, "FunctionParse", 4L, "Unknown1", 1L }, fx.Sql("SELECT Path, Offset FROM ObjectFields WHERE Object IN ('Condition', 'ConditionFloat', 'ConditionGlobal', 'ConditionData') AND Offset IS NOT NULL ORDER BY Path").SelectMany(r => r).ToArray());
+        // No field Mutagen's generated reader skips (binary="NoGeneration") has an offset, but the two whose place Mutagen's
+        // property manifest gives since its profiler build: a magic effect's TargetType (DATA 101) and a magic effect sound's
+        // Type (ESSH 0). Each is read by a step with no fixed length (TargetTypeParse, TypeParse) that takes one byte in the
+        // form every file has (DATA of 136 bytes, ESSH of 41) and four in the alternate one; MagicEffect.xml says the manifest
+        // takes their layoutOffset, the place in the common form, as their offset
+        // Since Mutagen profiler.7 and .13, a spell's SPIT and an enchantment's ENIT are read by size by a TailParse step
+        // (one-byte enums at 27 bytes, four-byte at any other size); the seven fields after the first each have their
+        // place in the 27-byte form, the only one in Data, as layoutOffset
+        Assert.Equal(new object?[] { "MagicEffect", "TargetType", 101L, "TargetTypeParse", "MagicEffectSound", "Type", 0L, "TypeParse",
+                "ObjectEffect", "BaseEnchantment", 19L, "TailParse", "ObjectEffect", "CastType", 8L, "TailParse",
+                "ObjectEffect", "ChargeTime", 15L, "TailParse", "ObjectEffect", "EnchantType", 14L, "TailParse",
+                "ObjectEffect", "EnchantmentAmount", 9L, "TailParse", "ObjectEffect", "TargetType", 13L, "TailParse",
+                "ObjectEffect", "WornRestrictions", 23L, "TailParse",
+                "Spell", "CastDuration", 15L, "TailParse", "Spell", "CastType", 13L, "TailParse", "Spell", "CastingPerk", 23L, "TailParse",
+                "Spell", "ChargeTime", 9L, "TailParse", "Spell", "Range", 19L, "TailParse", "Spell", "TargetType", 14L, "TailParse",
+                "Spell", "Type", 8L, "TailParse" },
+            fx.Sql("SELECT Object, Path, Offset, FilledBy FROM ObjectFields f WHERE f.Offset IS NOT NULL AND f.Note LIKE 'read by hand-written Mutagen code%' AND f.Kind <> 'CustomLogic' ORDER BY Object, Path").SelectMany(r => r).ToArray());
+        Assert.Equal(0, fx.Scalar("SELECT count(*) FROM ObjectFields f WHERE f.Offset IS NOT NULL AND f.Offset IS NOT f.LayoutOffset AND f.Note LIKE 'read by hand-written Mutagen code%' AND f.Kind <> 'CustomLogic'"));
+        // A condition's CTDA: the places Mutagen's property manifest gives (C60 W6): the byte its Flags reader reads (0), Unused1
+        // (1-3; Unknown1 until Mutagen's profiler build) and the step that reads the rest (4); none of the XML-order ones
+        // (CompareOperator 0, Flags 4, Data.RunOnType 0, …)
+        Assert.Equal(new object?[] { "Flags", 0L, "FunctionParse", 4L, "Unused1", 1L }, fx.Sql("SELECT Path, Offset FROM ObjectFields WHERE Object IN ('Condition', 'ConditionFloat', 'ConditionGlobal', 'ConditionData') AND Offset IS NOT NULL ORDER BY Path").SelectMany(r => r).ToArray());
         Assert.Equal(0, fx.Scalar("SELECT count(*) FROM Fields WHERE Type = 'ConstructibleObject' AND Path LIKE 'Conditions[*].%' AND Offset IS NOT NULL"));
         // A perk effect's PRKE: Rank and Priority (the file has the kind of effect at 0, the rank at 1, the priority at 2)
         Assert.Equal(0, fx.Scalar("SELECT count(*) FROM ObjectFields WHERE Object = 'APerkEffect' AND Offset IS NOT NULL"));
@@ -1125,8 +1176,13 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
                     else Assert.NotNull(row.CustomSubrecords); // inside its object's subrecord
                 }
         var hf = fx.Result.HandFills;
-        Assert.Equal(40, steps);
-        Assert.Equal((40, 29, 9, 2), (hf.Steps, hf.OwnSubrecords, hf.InSubrecord, hf.GroupHeader));
+        // 45 since Mutagen's profiler build, five more than fixes.30: a cell's and a placed object's WaterCurrentsParse (XWCN,
+        // XWCU: own subrecords), an NPC's SoundsParse (CS3H, CS3K, CS3S, CS3F, CS3E: own), and inside a subrecord a magic
+        // effect's TargetTypeParse (DATA) and a magic effect sound's TypeParse (ESSH). 50 since profiler.15: a model's and
+        // an armor model's MaterialSwapsLogic (MOLM: own) and an armor addon's BoneDataLogic (BSMP, BSMB, BSMS, BNAM: own),
+        // and inside a subrecord a spell's and an enchantment's TailParse (SPIT, ENIT: read by size)
+        Assert.Equal(50, steps);
+        Assert.Equal((50, 35, 13, 2), (hf.Steps, hf.OwnSubrecords, hf.InSubrecord, hf.GroupHeader));
         Assert.Equal(own, hf.OwnSubrecords);
         Assert.Equal(steps - hf.GroupHeader, fx.Scalar("SELECT count(*) FROM ObjectFields WHERE Kind = 'CustomLogic' AND CustomSubrecords IS NOT NULL"));
         // The steps whose reader fills no field of its object: Mutagen drops what they read (BFCB, TIFC, IDLC, XPPA,
@@ -1134,7 +1190,7 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         // item by the archetype). Any other step fills fields
         Assert.Equal(new[] { "AComponent.BFCBString (BFCB)", "APackageTarget.DataParse (PTDA)", "APerkEffect.FunctionParameters (EPFT)", "DialogTopic.InfoListCount (TIFC)",
             "IdleMarker.AnimationCount (IDLC)", "MagicEffect.AssociatedItem (DATA)", "Patrol.PatrolScriptMarker (XPPA)", "Race.NAM3 (NAM3)" }, hf.FillNothing);
-        Assert.Equal(30, hf.StepsFilling);
+        Assert.Equal(40, hf.StepsFilling); // each of the five new steps fills a field, and so does each of profiler.15's five
         Assert.Equal(steps - hf.GroupHeader - hf.FillNothing.Count, fx.Scalar("SELECT count(*) FROM ObjectFields WHERE Kind = 'CustomLogic' AND CustomFills IS NOT NULL"));
         // Every field Mutagen reads by hand outside a subrecord's bytes has a reader that fills it, or its subrecord, or a
         // layout attribute: Mutagen's files (and the compiled readers) leave none unsaid. C63's UnknownComponent says so
@@ -1143,8 +1199,11 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
 
         // Fields and their subrecords
         string? Row(string obj, string field, string col) => fx.Sql($"SELECT {col} FROM ObjectFields WHERE Object = '{obj}' AND Path = '{field}'")[0][0] as string;
-        Assert.Equal(("XXXX,DAT2", "ItemsParse"), (Row("PERS", "Items", "CustomSubrecords"), Row("PERS", "Items", "FilledBy")));
-        Assert.Equal("Items", Row("PERS", "ItemsParse", "CustomFills"));
+        // PERS's object is PersistentIdsForm since Mutagen's profiler build (PERS before)
+        Assert.Equal(("XXXX,DAT2", "ItemsParse"), (Row("PersistentIdsForm", "Items", "CustomSubrecords"), Row("PersistentIdsForm", "Items", "FilledBy")));
+        Assert.Equal("Items", Row("PersistentIdsForm", "ItemsParse", "CustomFills"));
+        Assert.Equal(("XWCN,XWCU", "WaterCurrentsParse"), (Row("PlacedObject", "WaterCurrents", "CustomSubrecords"), Row("PlacedObject", "WaterCurrents", "FilledBy")));
+        Assert.Equal(("CS3H,CS3K,CS3S,CS3F,CS3E", "SoundsParse"), (Row("Npc", "Sounds", "CustomSubrecords"), Row("Npc", "Sounds", "FilledBy")));
         // The step names five; Mutagen's QUST layout adds ALED, the end marker the reader passes over (GAPS S67; SFSearch's
         // own copy until fixes.18)
         Assert.Equal(("ANAM,ALST,ALLS,ALCS,ALMI,ALED", "AliasParse"), (Row("Quest", "Aliases", "CustomSubrecords"), Row("Quest", "Aliases", "FilledBy")));
@@ -1162,9 +1221,9 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         Assert.Equal("UNAM,BNAM,PNAM", Row("Package", "DataInputNames", "CustomSubrecords"));
         // Mutagen's layouts (C47; SFSearch's own copies until fixes.18, GAPS S67) add the subrecords its hand-written
         // readers go on to read: a package's data input blocks (a target's CITC, as FillPackageData reads it), a quest's
-        // unused conditions' CTDA and its aliases' ALED
+        // story manager conditions' CTDA (UnusedConditions until Mutagen's profiler build) and its aliases' ALED
         Assert.Equal(new[] { "ANAM", "CNAM", "TPIC", "STSC", "PTDA", "CITC", "PDTO" }.Select(x => $"Package.Data {x}")
-            .Concat(new[] { "Quest.UnusedConditions CTDA", "Quest.Aliases ALED" }), hf.FromLayouts);
+            .Concat(new[] { "Quest.StoryManagerConditions CTDA", "Quest.Aliases ALED" }), hf.FromLayouts);
         // A step's fills= may name a property Mutagen's hand-written code adds beyond its XML (C51)
         Assert.Equal(new[] { "Package.DataInputNames: ProcedureTreeDataOrder" }, hf.FillsBeyondXml);
         Assert.Equal(HandFills.CustomEnd, Row("Cell", "Temporary", "FilledBy")); // the record's child group
@@ -1227,7 +1286,8 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         long paths = fx.Scalar("SELECT count(*) FROM Fields WHERE Type = 'Weapon' AND Unknown");
         Assert.True(perType <= distinct && perType > 0, $"Weapon: {perType} unknown fields, {distinct} distinct, {paths} paths.");
         Assert.True(perType < paths, "The count per real field must be smaller than the count of paths.");
-        Assert.True(fx.Scalar("SELECT count(*) FROM ObjectFields WHERE Object = 'Weapon' AND Name IN ('WAMM', 'WRUM') AND Unknown") == 2);
+        // UnusedWRUM: WRUM until Mutagen's profiler build renamed it (still a field with no real name)
+        Assert.True(fx.Scalar("SELECT count(*) FROM ObjectFields WHERE Object = 'Weapon' AND Name IN ('WAMM', 'UnusedWRUM') AND Unknown") == 2);
     }
 
     // ---- describe ----
@@ -1392,8 +1452,10 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         var (exit, perk) = fx.Describe("PERK", "rank");
         Assert.Equal(0, exit);
         var rows = perk.Split('\n').Where(l => l.StartsWith("| ") && !l.StartsWith("| Path")).ToList();
-        // 637 since fixes.29: a perk activity's ConfigurationLinks and its items (Ranks[*].Activities[*].ConfigurationLinks)
-        Assert.StartsWith($"# Perk (PERK): {rows.Count} rows matching \"rank\" (637 paths: the ones that repeat are put together)\n", perk);
+        // 637 since fixes.29: a perk activity's ConfigurationLinks and its items (Ranks[*].Activities[*].ConfigurationLinks).
+        // 609 since Mutagen's profiler build, 28 fewer: ButtonLabel (EPF2) and Flags (EPF3) are fields of the Add Activate
+        // Choice effect alone, not of all 14 kinds (13 fewer each), and PerkEntryID (EPFB) of the 12 entry point kinds (2 fewer)
+        Assert.StartsWith($"# Perk (PERK): {rows.Count} rows matching \"rank\" (609 paths: the ones that repeat are put together)\n", perk);
         Assert.True(rows.Count <= 10, $"PERK rank gives {rows.Count} rows");
         // The field named so first; the one field in 14 kinds of perk effect is one row that says how to see each
         Assert.StartsWith("| Ranks[*].Effects[*]{*}.Rank | PRKE |", rows[0]);
@@ -1402,7 +1464,7 @@ public sealed class SchemaTests(SchemaFixture fx) : IClassFixture<SchemaFixture>
         // What only sits inside Ranks is one row with its count, last
         Assert.Matches(@"^\| Ranks\[\*\]\.… \|  \| \d+ fields \|  \| inside Ranks\[\*\], which holds ""rank"" in its name: describe Perk\.Ranks\[\*\] lists them \|$", rows[^1]);
         // --all still spells out every path
-        Assert.StartsWith("# Perk (PERK): 637 fields matching \"rank\"\n", fx.Describe("PERK", "rank", all: true).Text);
+        Assert.StartsWith("# Perk (PERK): 609 fields matching \"rank\"\n", fx.Describe("PERK", "rank", all: true).Text);
 
         var (_, npc) = fx.Describe("NPC_", "flags");
         var npcRows = npc.Split('\n').Where(l => l.StartsWith("| ") && !l.StartsWith("| Path")).ToList();

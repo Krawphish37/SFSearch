@@ -184,12 +184,18 @@ public static class LoquiXml
 
         public void Walk(XElement fields, string? blockSig, int block)
         {
+            // Older forms' bytes (Zero) waiting for the field they stand before; none carries past a block's end
+            string? old = null;
+            // A step Mutagen reads in more than one form (layoutSize): the size of the form the places after it are for
+            int? sized = null;
             foreach (var e in fields.Elements())
             {
                 string kind = e.Name.LocalName;
                 string? name = e.Attribute("name")?.Value;
                 if (kind == "Data")
                 {
+                    old = null;
+                    sized = null;
                     // A data block: its fields sit at the top of the record, all inside one subrecord
                     if (e.Element(Ns + "Fields") is { } inner) Walk(inner, e.Attribute("recordType")?.Value ?? "DATA", ++_blocks); // a data block with no signature is DATA
                     continue;
@@ -201,8 +207,29 @@ public static class LoquiXml
                     obj.Fields.Add(new FieldDef { Path = breakName, Name = breakName, Kind = "Break", Subrecord = blockSig, Block = block, Note = "older files end here (version break)" });
                     continue;
                 }
+                // Bytes only older form versions have, which Mutagen skips and writes as zeros: no property, and no
+                // place in a current file (every Zero has a Versioning action="Remove"; Mutagen profiler.7 on). The
+                // field after them notes them (FieldDef.OldBytes), so a byte reader of an old record can step over them
+                if (kind == "Zero")
+                {
+                    int n = int.Parse(e.Attribute("byteLength")!.Value, System.Globalization.CultureInfo.InvariantCulture);
+                    int Ver(string action) => e.Elements(Ns + "Versioning").Where(v => v.Attribute("action")?.Value == action)
+                        .Select(v => int.Parse(v.Attribute("formVersion")!.Value, System.Globalization.CultureInfo.InvariantCulture)).DefaultIfEmpty(-1).First();
+                    int from = Math.Max(Ver("Add"), 0), below = Ver("Remove");
+                    if (below > 0) old = (old == null ? "" : old + ",") + $"{n}@{from}-{below}";
+                    continue;
+                }
                 if (name == null && kind != "Marker") continue;
+                int before = obj.Fields.Count;
                 Emit(e, name ?? "#marker", name ?? "#marker", blockSig, block, false, false, null);
+                if (kind == "CustomLogic" && e.Attribute("layoutSize") is { } ls) sized = int.Parse(ls.Value, System.Globalization.CultureInfo.InvariantCulture);
+                if (sized != null)
+                    for (int k = before; k < obj.Fields.Count; k++) obj.Fields[k].LayoutSize = sized;
+                if (old != null && obj.Fields.Count > before)
+                {
+                    obj.Fields[before].OldBytes = old;
+                    old = null;
+                }
             }
         }
 
@@ -287,6 +314,17 @@ public static class LoquiXml
             if (e.Attribute("divisor") is { } dv) { row.Note = Join(row.Note, $"stored value divided by {dv.Value}"); row.Divisor = dv.Value; }
             if (e.Attribute("multiplier") is { } mu) { row.Note = Join(row.Note, $"stored value multiplied by {mu.Value}"); row.Multiplier = mu.Value; }
             if (e.Attribute("integerType") is { } it) { row.Note = Join(row.Note, $"stored as {it.Value}"); row.IntegerType = it.Value; }
+            // A field only older forms have (Versioning action="Remove"): Mutagen reads it below that form version alone
+            if (e.Elements(Ns + "Versioning").Where(v => v.Attribute("action")?.Value == "Remove").Select(v => int.Parse(v.Attribute("formVersion")!.Value, System.Globalization.CultureInfo.InvariantCulture)).DefaultIfEmpty().Min() is int below and > 0)
+            {
+                row.BelowFormVersion = below;
+                row.Note = Join(row.Note, $"only in forms below version {below}: a newer record's data doesn't hold it, and Mutagen keeps its default");
+            }
+            // A field of an object (not of a data block, whose breaks tell it) that only newer forms have (Versioning
+            // action="Add": a blueprint item's PartID from 182, its old values from 343): Mutagen reads it from a record
+            // of that form version on
+            if (block == 0 && e.Elements(Ns + "Versioning").Where(v => v.Attribute("action")?.Value == "Add").Select(v => int.Parse(v.Attribute("formVersion")!.Value, System.Globalization.CultureInfo.InvariantCulture)).DefaultIfEmpty().Max() is int from and > 0)
+                row.FromFormVersion = from;
 
             switch (kind)
             {
@@ -513,7 +551,9 @@ public static class LoquiXml
             foreach (var block in o.Fields.Where(f => !f.IsSub && f.Offset != null && f.Binary != "Derived" && f.Kind != "Break").GroupBy(f => o.Struct ? 0 : f.Block))
             {
                 var placed = block.Select(f => (F: f, At: f.Offset!.Value, End: f.Offset!.Value + (Place(o, f)?.Length ?? f.Size ?? 1))).ToList();
-                overlaps.AddRange(placed.Where(a => placed.Any(b => b.F != a.F && a.At < b.End && b.At < a.End)).Select(a => $"{o.Name}.{a.F.Name} at {a.At}"));
+                // (a step and a field it fills stand at the same place: MagicEffect's TargetTypeParse and TargetType)
+                static bool Fills(FieldDef step, FieldDef f) => step.Kind == "CustomLogic" && step.XmlFills is { } fills && fills.Split(',').Any(x => x.Trim().Split('.')[0] == f.Name);
+                overlaps.AddRange(placed.Where(a => placed.Any(b => b.F != a.F && a.At < b.End && b.At < a.End && !Fills(a.F, b.F) && !Fills(b.F, a.F))).Select(a => $"{o.Name}.{a.F.Name} at {a.At}"));
             }
         if (overlaps.Count > 0) throw new SchemaException($"Mutagen's property manifest gives {overlaps.Count} places that overlap another field's in one data block (GAPS S171):\n  " + string.Join("\n  ", overlaps.Take(40)));
         foreach (var o in model.Objects.Values)

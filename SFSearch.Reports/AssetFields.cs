@@ -237,7 +237,7 @@ public sealed class AssetFields
         if (d.Custom || d.Offset != null || r.Offset != null) return null;
         // Every object on the way down must be read by Mutagen's generated code
         for (var p = r.Parent; p != null; p = p.Parent)
-            if (p.Def.Custom || p.Def.RefObject != null && _schema.Model.HandReadOf(p.Def.RefObject) != null && p.Def.RefObject != "AComponent") return null;
+            if (p.Def.Custom || p.Def.RefObject != null && _schema.Model.HandReadOf(p.Def.RefObject) != null && p.Def.RefObject != "AComponent" && !OwnStepsOnly(p.Def.RefObject, r.Subrecord)) return null;
         string path = prefix != null ? r.Path[prefix.Length..] : r.Path;
         if (path.Contains('{')) return null; // a field of one kind of a polymorphic object
         if (d.Kind is "AssetLink" or "String")
@@ -247,6 +247,21 @@ public sealed class AssetFields
         }
         if (d.LinkTo == "ArmorAddon" && d.Kind == "FormLink") return new Leaf(LeafKind.Link, path, false, r.Sort);
         return null;
+    }
+
+    /// <summary>Whether the hand-written code that reads part of an object (a model's material swaps, MOLM) reads only
+    /// subrecords of its own that aren't <paramref name="sub"/>: Mutagen's generated reader then hands every other
+    /// subrecord of the object to its field, as when nothing of it is read by hand.</summary>
+    bool OwnStepsOnly(string obj, string? sub)
+    {
+        if (sub == null) return false;
+        foreach (var (f, _) in _schema.Model.AllFields(obj))
+        {
+            if (f.Kind != "CustomLogic" && !f.Custom) continue;
+            var own = f.CustomSubrecordList.Prepend(f.Subrecord).OfType<string>().ToList();
+            if (own.Count == 0 || own.Contains(sub, StringComparer.Ordinal)) return false;
+        }
+        return true;
     }
 
     /// <summary>The simple list a row sits in directly ("Armatures[*].ArmorAddon" in "Armatures"), or null.</summary>

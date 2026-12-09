@@ -36,7 +36,13 @@ namespace SFSearch.Query;
 /// list or one of the columns isn't laid out exactly.</summary>
 sealed partial class RawList
 {
-    enum Shape { Flags, PerSubrecord, Packed, Repeat, Grid, Components, ComponentFields, Walk, Planned }
+    enum Shape { Flags, PerSubrecord, Packed, Repeat, Grid, Components, ComponentFields, Walk, Planned, Absent, StepEmpty }
+    /// <summary>StepEmpty: the form version from which the list has no entry (-1: the list is in a component, whose
+    /// reader doesn't see the record's form version; then a record with none of the step's subrecords in a component
+    /// has no entry).</summary>
+    int _emptyFrom = -1;
+    /// <summary>See RawColumn.OldBelow (0: none; a list the value walk reads steps over such bytes).</summary>
+    int _oldBelow;
     const uint XXXX = 0x58585858, BFCB = 0x42434642, BFCE = 0x45434642;
 
     readonly Shape _shape;
@@ -98,11 +104,23 @@ sealed partial class RawList
             // A bulky subrecord's lists by Mutagen's layout compiled (RawPlannedLists.cs) come first: their entries are many
             try
             {
-                return varying ? MakeWalk(v, columns, schema) : MakePlanned(v, columns, schema) ?? (v.Lists.Count is 1 or 2 ? Make(v, columns, schema, typed) : null) ?? MakeWalk(v, columns, schema)
+                // (first, a list that a parsing step fills only in older files: no entry in a current one, whatever its columns)
+                if (MakeStepEmpty(v, schema) is { } empty) return Old(empty);
+                return Old(varying ? MakeWalk(v, columns, schema) : MakePlanned(v, columns, schema) ?? (v.Lists.Count is 1 or 2 ? Make(v, columns, schema, typed) : null) ?? MakeWalk(v, columns, schema)
                     // Last, a list inside a component that none of these reads (a block height adjustment's grid of
                     // surface blocks): a record with no component of a kind that has the list has no entry, which its
                     // BFCB texts tell; one with such a component goes to Mutagen
-                    ?? (v.Lists.Count == 2 ? MakeComponents(v, columns, schema, v.Types[0], unreadKinds: true) : null);
+                    ?? (v.Lists.Count == 2 ? MakeComponents(v, columns, schema, v.Types[0], unreadKinds: true) : null));
+                // (a reader at the schema's places leaves a record of an older form with bytes they don't count to
+                // Mutagen: RawColumn.OldBelow; the value walk steps over them)
+                RawList? Old(RawList? r)
+                {
+                    // (not a list a layout's plan reads, which follows the record's form version itself; nor flags, whose
+                    // columns guard themselves; nor one read by its presence alone)
+                    if (r != null && r._shape is not (Shape.Walk or Shape.Planned or Shape.Flags or Shape.Absent or Shape.StepEmpty))
+                        r._oldBelow = v.Columns.Where(c => c.Row != null).Select(c => RawColumn.OldFormsBelow(schema, c.Row!)).DefaultIfEmpty(0).Max();
+                    return r;
+                }
             }
             catch (Exception e) when (e is FormatException or OverflowException or InvalidOperationException) { return null; }
         });
@@ -336,6 +354,69 @@ sealed partial class RawList
     /// </summary>
     /// <param name="unreadKinds">Made also when no kind's list is laid out (and for a grid): then every component of a
     /// kind that has the list sends its record to Mutagen, and a record without one has no entry.</param>
+    /// <summary>
+    /// A list view whose lists pass through one that a parsing step fills only below a form version (a model's
+    /// MaterialPermutations, which MOLM holds below 259; from 259 a MOLM holds the material swaps, LinkByteWalker.StepList):
+    /// a record at or past that version has no entry, nor any entry of a list inside it, and an older one goes to Mutagen.
+    /// In a component the reader doesn't see the record's form version, so there a record with none of the step's
+    /// subrecords inside a component has no entry, and one with them goes to Mutagen. Null for any other view.
+    /// </summary>
+    static RawList? MakeStepEmpty(ViewSpec v, RecordSchema schema)
+    {
+        if (!v.IsList || v.IsUnion || v.Types.Count != 1 || v.Lists.Count == 0 || v.Lists.Any(l => l.Kind is not ("List" or "Array"))) return null;
+        var model = schema.Model;
+        bool inComponents = v.Lists[0].Path == "Components" && v.Lists.Count >= 2;
+        // The step-filled list along the view's lists, in one kind of owner: the step's subrecords and its form version
+        static (uint[] Sigs, int From)? Through(List<FieldRow> rows, IEnumerable<string> paths)
+        {
+            string prefix = "";
+            foreach (string path in paths)
+            {
+                prefix = prefix.Length == 0 ? path : prefix + "[*]." + path;
+                var r = rows.FirstOrDefault(x => x.PlainPath == prefix);
+                if (r == null) return null;
+                if (r.Def.Custom && r.Def.Kind == "List" && !LinkByteWalker.StepList(r.Def) && LinkByteWalker.StepListsFromVersion(r.Def.FilledBy) is int from
+                    && r.Def.CustomSubrecordList.Append(r.Subrecord).OfType<string>().Where(s => s.Length == 4).Select(Sig).Distinct().ToArray() is { Length: > 0 } sigs)
+                    return (sigs, from);
+            }
+            return null;
+        }
+        if (!inComponents)
+            return Through(RowsOf(schema, v.Types[0]), v.Lists.Select(l => l.Path)) is { } own
+                ? new RawList(Shape.StepEmpty) { _emptyFrom = own.From, _entrySigs = own.Sigs } : null;
+        // Every kind of component that has the view's first list in it has the step-filled list on the way
+        var inner = v.Lists.Skip(1).Select(l => l.Path).ToArray();
+        uint[]? all = null;
+        foreach (string kind in model.Variants(Selectors.Component))
+        {
+            if (model.Objects[kind].Abstract) continue;
+            var rows = RowsOf(schema, kind);
+            if (!rows.Any(x => x.PlainPath == inner[0])) continue;
+            if (Through(rows, inner) is not { } found) return null;
+            all = all == null ? found.Sigs : all.Union(found.Sigs).ToArray();
+        }
+        return all == null ? null : new RawList(Shape.StepEmpty) { _emptyFrom = -1, _entrySigs = all };
+    }
+
+    /// <summary>Whether a subrecord of one of these signatures stands inside a component (between a BFCB and its BFCE).</summary>
+    static bool ComponentsHold(ReadOnlySpan<byte> data, uint[] sigs)
+    {
+        int p = 0; uint big = 0; bool hasBig = false, inside = false;
+        while (p + 6 <= data.Length)
+        {
+            uint sig = BinaryPrimitives.ReadUInt32LittleEndian(data[p..]);
+            int n = BinaryPrimitives.ReadUInt16LittleEndian(data[(p + 4)..]);
+            p += 6;
+            if (sig == XXXX && n == 4 && p + 4 <= data.Length) { big = BinaryPrimitives.ReadUInt32LittleEndian(data[p..]); hasBig = true; p += 4; continue; }
+            long len = hasBig ? big : n; hasBig = false;
+            if (sig == BFCB) inside = true;
+            else if (sig == BFCE) inside = false;
+            else if (inside && Array.IndexOf(sigs, sig) >= 0) return true;
+            p += (int)len;
+        }
+        return false;
+    }
+
     static RawList? MakeComponents(ViewSpec v, IReadOnlyList<string> columns, RecordSchema schema, string type, bool unreadKinds = false)
     {
         var model = schema.Model;
@@ -372,6 +453,12 @@ sealed partial class RawList
                 if (list.Count == 1 && l.Def.Kind == "Array2D" && entries.Count == 1 && !l.InList && ParentChainPlain(schema, l))
                     made = MakeObjectGrid(schema, krows, l, entries[0], asm, v, columns);
             }
+            // A list that a parsing step fills from subrecords of its own (a component model's material swaps, MOLM, whose
+            // layout goes by the record's form version, which a component's reader doesn't see): a component without
+            // any of the step's subrecords has no entry, and one with them goes to Mutagen
+            else if (list.Count == 1 && l.Def.Kind == inner.Kind && l.Def.Custom && l.Def.FilledBy != null && !l.InList && ParentChainPlain(schema, l, LinkByteWalker.StepOfLists(l.Def.FilledBy) ? l.Def.FilledBy : null)
+                && l.Def.CustomSubrecordList.Append(l.Subrecord).OfType<string>().Where(s => s.Length == 4).Select(Sig).Distinct().ToArray() is { Length: > 0 } stepSigs)
+                made = new RawList(Shape.Absent) { _entrySigs = stepSigs };
             else if (list.Count == 1 && l.Def.Kind == inner.Kind && entries.Count == 1 && !l.InList && l.Def.Marker == null && l.Def.EndMarker == null && !l.Def.Custom && l.Def.Source == null
                 && ParentChainPlain(schema, l) && (l.Subrecord ?? entries[0].Subrecord) is { Length: 4 } sub)
             {
@@ -488,15 +575,22 @@ sealed partial class RawList
     }
 
     /// <summary>The objects on a list's way in its object: none read by Mutagen's own code, none with a marker, one kind each.</summary>
-    static bool ParentChainPlain(RecordSchema schema, FieldRow l)
+    /// <summary>The objects above the field are plain ones. <paramref name="step"/>: a parsing step whose hand-written
+    /// reader an object above may have without that counting (the step that fills the field: a model's MaterialSwapsLogic,
+    /// for its MaterialPermutations).</summary>
+    static bool ParentChainPlain(RecordSchema schema, FieldRow l, string? step = null)
     {
         for (var up = l.Parent; up != null; up = up.Parent)
         {
             if (up.Def.Marker != null || up.Def.EndMarker != null || up.Def.Custom || up.InList || up.Def.Kind != "Object") return false;
-            if (up.Def.RefObject is { } ro && (schema.Model.HandReadOf(ro) != null || schema.IsPolymorphic(ro))) return false;
+            if (up.Def.RefObject is { } ro && (schema.Model.HandReadOf(ro) is { } hand && !OnlyStep(hand, step) || schema.IsPolymorphic(ro))) return false;
         }
         return true;
     }
+
+    /// <summary>An object's hand-reading (Model.HandReadOf) is only the hand-written reader of this step.</summary>
+    static bool OnlyStep(string hand, string? step) =>
+        step != null && hand.Split("; ").All(h => h.EndsWith(" reader of " + step, StringComparison.Ordinal));
 
     /// <summary>Mutagen's class of a component kind has a property at the path (one the schema has no row for would
     /// give rows the bytes can't).</summary>
@@ -621,9 +715,15 @@ sealed partial class RawList
     internal bool Read(ReadOnlySpan<byte> head, ReadOnlySpan<byte> data, RawPlugin plugin, List<object?[]> rows, out WalkLeft left)
     {
         left = default;
+        if (RawColumn.OlderThan(head, _oldBelow)) return false;
         if (_shape is Shape.Components or Shape.ComponentFields) return ReadComponents(data, plugin, rows);
         if (_shape == Shape.Walk) return ReadWalk(head, data, plugin, rows, out left);
         if (_shape == Shape.Planned) return ReadPlanned(head, data, plugin, rows);
+        if (_shape == Shape.Absent) return !HoldsAny(data, _entrySigs!);
+        // No entry: in a record at or past the form version (an older one goes to Mutagen), or, in a component, in a
+        // record with none of the step's subrecords inside a component
+        if (_shape == Shape.StepEmpty)
+            return _emptyFrom >= 0 ? head.Length >= 22 && BinaryPrimitives.ReadUInt16LittleEndian(head[20..]) >= _emptyFrom : !ComponentsHold(data, _entrySigs!);
         if (_shape == Shape.Flags)
         {
             var one = new object?[1];

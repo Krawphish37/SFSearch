@@ -1,7 +1,7 @@
 # Weapon (WEAP)
 
 Record type. Signature WEAP, Mutagen name Weapon, xEdit name "Weapon", defined in Major Records/Weapon.xml.
-299 rows below; 253 fields, 4 of them unknown, 232 with a name from xEdit.
+320 rows below; 270 fields, 4 of them unknown, 231 with a name from xEdit.
 Links to these also accept it: IBaseObject, IBindableEquipment, IConstructibleObjectTarget, IExplodeSpawn, IItem, IPlaceableObject, IResearchResourceTarget, IStaticTarget.
 Fields that can hold several kinds of object show one row. Add --all to spell every kind out, or describe the kind.
 
@@ -72,14 +72,25 @@ Fields that can hold several kinds of object show one row. Add --all to spell ev
 | Model |  | Object Model |  | may be absent |
 | Model.File | MODL | AssetLink | Model | may be absent |
 | Model.TextureFileHashes | MODT | ByteArray |  | may be absent; evidence: in no record of Starfield.esm |
-| Model.MaterialSwaps | MOLM | List | Material Swaps | may be absent; its count (2 bytes) comes before the entries |
-| Model.MaterialSwaps[*] | MOLM | FormLink → LayeredMaterialSwap, 4 B | Layered Material Swap |  |
-| Model.MaterialSwaps2 | MOLM | List |  | may be absent; its count (2 bytes) comes before the entries |
-| Model.MaterialSwaps2[*] | MOLM | FormLink → LayeredMaterialSwap, 4 B |  |  |
+| Model.MaterialSwapsLogic | MOLM | CustomLogic |  | may be absent; read by hand-written Mutagen code; a parsing step, not a value: no property; reads MOLM; fills MaterialSwaps, MaterialSwaps2, MaterialPermutations |
 | Model.LightLayer | FLLD | Enum Light.LightLayer, 4 B | Light Layer | may be absent |
 | Model.Flags | XFLG | Enum Model.Flag, 1 B | Flags | may be absent |
 | Model.ColorRemappingIndex | MODC | Float, 4 B | Color Remapping Index | may be absent |
-| Model.FlagsVestigial | MODF | Enum Model.Flag, 1 B | Flags | may be absent |
+| Model.FlagsVestigial | MODF | Enum Model.Flag, 1 B |  | may be absent |
+| Model.MaterialSwaps | MOLM | List | Material Swaps | may be absent; read by hand-written Mutagen code; its count (2 bytes) comes before the entries; filled by Mutagen's hand-written code (MaterialSwapsLogic) from MOLM |
+| Model.MaterialSwaps[*] | MOLM | FormLink → LayeredMaterialSwap, 4 B | Layered Material Swap |  |
+| Model.MaterialSwaps2 | MOLM | List |  | may be absent; read by hand-written Mutagen code; its count (2 bytes) comes before the entries; filled by Mutagen's hand-written code (MaterialSwapsLogic) from MOLM |
+| Model.MaterialSwaps2[*] | MOLM | FormLink → LayeredMaterialSwap, 4 B |  |  |
+| Model.MaterialPermutations | MOLM | List |  | may be absent; read by hand-written Mutagen code; filled by Mutagen's hand-written code (MaterialSwapsLogic) from MOLM |
+| Model.MaterialPermutations[*] | MOLM | Object ModelMaterialPermutation |  |  |
+| Model.MaterialPermutations[*].Name | MOLM | String |  | stored with a 2-byte length before it; filled by Mutagen's hand-written code (ModelMaterialPermutation.ReadMolm) |
+| Model.MaterialPermutations[*].Materials | MOLM | List |  | its count (2 bytes) comes before the entries; filled by Mutagen's hand-written code (ModelMaterialPermutation.ReadMolm) |
+| Model.MaterialPermutations[*].Materials[*] | MOLM | Object ModelMaterialPermutationEntry |  |  |
+| Model.MaterialPermutations[*].Materials[*].MeshPart | MOLM | String |  | stored with a 2-byte length before it; filled by Mutagen's hand-written code (ModelMaterialPermutationEntry.ReadMolm) |
+| Model.MaterialPermutations[*].Materials[*].FileHash | MOLM | UInt32, 4 B |  | filled by Mutagen's hand-written code (ModelMaterialPermutationEntry.ReadMolm) |
+| Model.MaterialPermutations[*].Materials[*].Extension | MOLM | String |  | filled by Mutagen's hand-written code (ModelMaterialPermutationEntry.ReadMolm) |
+| Model.MaterialPermutations[*].Materials[*].FolderHash | MOLM | UInt32, 4 B |  | filled by Mutagen's hand-written code (ModelMaterialPermutationEntry.ReadMolm) |
+| Model.MaterialPermutations[*].Materials[*].MaterialPath | MOLM | String |  | stored with a 2-byte length before it; filled by Mutagen's hand-written code (ModelMaterialPermutationEntry.ReadMolm) |
 | ObjectEffect | EITM | FormLink → ObjectEffect, 4 B | Effect | may be absent |
 | EnchantmentAmount | EAMT | UInt16, 2 B | Capacity | may be absent |
 | EquipmentType | ETYP | FormLink → EquipType, 4 B | Equipment Type | may be absent |
@@ -101,6 +112,10 @@ Fields that can hold several kinds of object show one row. Add --all to spell ev
 | InstanceNaming | INRD | FormLink → InstanceNamingRules, 4 B | Instance Naming | may be absent |
 | AttachParentSlots | APPR | List | Attach Parent Slots | may be absent |
 | AttachParentSlots[*] | APPR | FormLink → Keyword, 4 B | Keyword |  |
+| AttachParentSlotGroups | APGD | List |  | may be absent |
+| AttachParentSlotGroups[*] | APGD | Object AttachParentSlotGroup |  |  |
+| AttachParentSlotGroups[*].Keyword | APGD | FormLink → Keyword, 4 B @0 |  |  |
+| AttachParentSlotGroups[*].Group | APGD | UInt32, 4 B @4 |  |  |
 | ObjectTemplates |  | List | Combination | may be absent; counted by OBTE |
 | ObjectTemplates[*] |  | Object ObjectTemplate | Object Mod Template Item |  |
 | ObjectTemplates[*].IsEditorOnly | OBTF | Bool, 0 B |  | true when the subrecord is present |
@@ -256,7 +271,12 @@ Fields that can hold several kinds of object show one row. Add --all to spell ev
 | BaseSpeed | WGEN | Float, 4 B @12 | Base Speed |  |
 | AttackOxygenCost | WGEN | Float, 4 B @16 | Attack Oxygen Cost |  |
 | WeaponBarrel | WGEN | FormLink → WeaponBarrelModel, 4 B @20 | Weapon Barrel |  |
-| General | WABB | String | Abbreviation | may be absent; translated text (.strings) |
+| Abbreviation | WABB | String | Abbreviation | may be absent; translated text (.strings) |
+| ActorValueModifiers | AVMG | List |  | may be absent |
+| ActorValueModifiers[*] | AVMG | Object ActorValueModifier |  |  |
+| ActorValueModifiers[*].ActorValue | AVMG | FormLink → ActorValueInformation, 4 B @0 |  |  |
+| ActorValueModifiers[*].Value | AVMG | UInt32, 4 B @4 |  |  |
+| ActorValueModifiers[*].CurveTable | AVMG | FormLink → CurveTable, 4 B @8 |  |  |
 | AttackSpeed | WMEL | Enum Weapon.AttackSpeedEnum, 1 B @0 | Attack Speed |  |
 | MeleeBashDamage | WMEL | Float, 4 B @1 | Bash Damage |  |
 | MeleeReach | WMEL | Float, 4 B @5 | Reach |  |
@@ -277,7 +297,7 @@ Fields that can hold several kinds of object show one row. Add --all to spell ev
 | ReloadSpeed | WRLO | Float, 4 B @4 | Reload Speed |  |
 | ReloadCharging | WRLO | Bool, 1 B @8 | Charging |  |
 | ReloadSingle | WRLO | Bool, 1 B @9 | Single |  |
-| WRUM | WRUM | ByteArray |  | **unknown**; may be absent; evidence: in no record of Starfield.esm |
+| UnusedWRUM | WRUM | ByteArray |  | **unknown**; may be absent; evidence: in no record of Starfield.esm |
 | ApertureValueMin | WVAR | Float, 4 B @0 | Value - Min |  |
 | ApertureValueMax | WVAR | Float, 4 B @4 | Value - Max |  |
 | ApertureInputMin | WVAR | Float, 4 B @8 | Input - Min |  |
@@ -293,6 +313,7 @@ Fields that can hold several kinds of object show one row. Add --all to spell ev
 | UseVariableRange | WVAR | Bool, 1 B @48 | Use Variable Range |  |
 | FirstPersonModel |  | Object FirstPersonModel |  | may be absent |
 | FirstPersonModel.File | MOD4 | AssetLink | 1st Person Model | may be absent |
+| FirstPersonModel.TextureFileHashes | MO4T | ByteArray |  | may be absent |
 | FirstPersonModel.LightLayer | FLLD | Enum Light.LightLayer, 4 B |  | may be absent |
 | FirstPersonModel.MaterialSwap | MO4S | FormLink → LayeredMaterialSwap, 4 B |  | may be absent |
 | FirstPersonModel.ColorRemappingIndex | MO4C | Float, 4 B |  | may be absent |

@@ -5,10 +5,16 @@
 // Record NAVI from fixes.18, C47) says where each entry and value sits; the plan finds the lists' starts and counts in
 // each record and reads each entry's values at their places, with no Mutagen object made. Each value is read by
 // RawColumn's readers, as a fixed-layout list's (RawLists.cs). A value the layout gives no bytes in this record (below a
-// Versioning's form version: a vertex's Unknown before 493) is Mutagen's default, read as zero bytes. A record whose
-// bytes don't follow the layout (a count past the end, bytes left over, the subrecord more often than the layout takes
-// it) goes to Mutagen. The tests world-reads and list-reads hold these against the records' JSON and, with --heavy,
-// against Mutagen's object record by record.
+// Versioning's form version: a vertex's IsOnEdge before 485; in a Case the entry's bytes didn't pick: a water current's
+// Vector4 in an entry of three rows) is Mutagen's default, read as zero bytes. A record whose bytes don't follow the
+// layout (a count past the end, bytes left over, the subrecord more often than the layout takes it) goes to Mutagen.
+// A layout with a list whose entries differ in size (a navmesh's GridSize x GridSize grid arrays, each with its own
+// count; a navmesh info's second door list; a cell's water currents) is read by the plan that takes such lists
+// (LayoutPlan's varying: true): each entry's values where that entry has them, a list inside an entry by where it
+// starts there. An entry's Versioning (the version break its data ended at, which Mutagen's generated reader sets as it
+// stops) is told by the field after each break: there or not (a water current's Break0: no Vector4).
+// The tests world-reads and list-reads hold these against the records' JSON and, with --heavy, against Mutagen's object
+// record by record; lists-all against Mutagen's object for every record of every type.
 using System.Buffers.Binary;
 using SFSearch.Records;
 using SFSearch.SchemaGen;
@@ -29,6 +35,13 @@ sealed partial class RawList
     int[][] _pSlots = Array.Empty<int[]>();
     /// <summary>Per column: the zero bytes read for a value the layout gives no bytes in this record (Mutagen's default).</summary>
     byte[][] _pZero = Array.Empty<byte[]>();
+    /// <summary>Per column that is the entry's Versioning (null for any other): for each version break of the entry's
+    /// object, in order, the plan's slots of the field that stands first after it, and the bytes of the value Mutagen
+    /// sets when the data ended at that break. The first break whose field isn't placed gives the value; none: zero.</summary>
+    (int[][] After, byte[][] Value)?[] _pBreaks = Array.Empty<(int[][], byte[][])?>();
+    /// <summary>The view's list is one inside the entries of a list whose entries differ in size: its entries by where
+    /// it starts and how many it has in each entry of the outer list (LayoutPlan.Placed.InStart and InCount).</summary>
+    bool _pInVarying;
     uint[] _pSigs = Array.Empty<uint>();
     [ThreadStatic] static Dictionary<LayoutPlan, LayoutPlan.Placed>? t_placed;
 
@@ -48,7 +61,11 @@ sealed partial class RawList
             for (int si = 0; si < subs.Count; si++)
             {
                 var (sub, _, field, repeats, _) = subs[si];
-                if (LayoutPlan.Of(m, sub, out _) is not { Partial: false } plan) continue;
+                // The plan of fixed steps where it reads the whole subrecord; where it ends early (at a list whose
+                // entries differ in size), the plan that takes such lists
+                var plan = LayoutPlan.Of(m, sub, out _);
+                if (plan is { Partial: true }) plan = LayoutPlan.Of(m, sub, out _, varying: true);
+                if (plan is not { Partial: false }) continue;
                 int list = -1, inner = -1;
                 string entry;
                 if (repeats)
@@ -74,13 +91,16 @@ sealed partial class RawList
                         entry = rel + "[*]." + l2 + "[*]";
                     }
                 }
+                // (a list inside a list is read where the outer one has entries of varying size, or at most one entry)
+                if (inner >= 0 && plan.Lists[inner].Varying) continue;
                 var made = Columns(v, columns, schema, type, plan, entry, repeats && l2 == null ? -1 : inner >= 0 ? inner : list);
                 if (made == null) return null;
-                var (slots, zero, readers) = made.Value;
+                var (slots, zero, breaks, readers) = made.Value;
                 return new RawList(Shape.Planned)
                 {
                     _pSubs = subs, _pSub = si, _plan = plan, _pList = list, _pInner = inner, _pPerSub = repeats,
-                    _pSlots = slots, _pZero = zero, _cols = readers,
+                    _pSlots = slots, _pZero = zero, _pBreaks = breaks, _cols = readers,
+                    _pInVarying = inner >= 0 && plan.Lists[list].Varying,
                     _pSigs = subs.Select(x => Sig(x.Sig)).Distinct().ToArray(),
                 };
             }
@@ -97,10 +117,11 @@ sealed partial class RawList
 
     /// <summary>Each named column's slots in the plan (an entry's values at <paramref name="entry"/>, of list
     /// <paramref name="list"/>, -1 for a subrecord's own values) and its reader; null when one isn't laid out so.</summary>
-    static (int[][], byte[][], RawColumn[])? Columns(ViewSpec v, IReadOnlyList<string> columns, RecordSchema schema, string type, LayoutPlan plan, string entry, int list)
+    static (int[][], byte[][], (int[][], byte[][])?[], RawColumn[])? Columns(ViewSpec v, IReadOnlyList<string> columns, RecordSchema schema, string type, LayoutPlan plan, string entry, int list)
     {
         var slots = new int[columns.Count][];
         var zero = new byte[columns.Count][];
+        var breaks = new (int[][], byte[][])?[columns.Count];
         var readers = new RawColumn[columns.Count];
         var levels = v.Lists.SelectMany(l => l.Path.Split('.')).ToList();
         for (int i = 0; i < columns.Count; i++)
@@ -108,19 +129,47 @@ sealed partial class RawList
             if (!v.ByName.TryGetValue(columns[i], out var c) || c.RelPath is not { } rel || c.Kind is "ObjectType" or "Array2DRow" or "Json" or "String" or "AssetLink" || c.ShapeVaries) return null;
             if (c.VariantGuards.Count > 0 || c.NullGuard != null || !c.FromBase) return null;
             string path = rel.Length == 0 ? entry : entry.Length == 0 ? rel : entry + "." + rel;
-            var found = Enumerable.Range(0, plan.Slots.Count).Where(k => plan.Slots[k].Path == path && plan.Slots[k].List == list && plan.Slots[k].Kind is not ("Object" or "Kind" or "Null" or "Const")).ToArray();
-            if (found.Length == 0) return null;
-            var first = plan.Slots[found[0]];
-            if (found.Any(k => plan.Slots[k].Kind != first.Kind || plan.Slots[k].Size != first.Size) || first.Encoding != null || first.Size <= 0) return null;
             if ((c.Row ?? c.FirstRow)?.Def is not { } def) return null;
             Type? et = FlagsRaw.IsEnumKind(c.Kind) ? ClrTypeAt(type, levels.Concat(rel.Length == 0 ? Array.Empty<string>() : rel.Split('.'))) : null;
+            int[] At(string p) => Enumerable.Range(0, plan.Slots.Count).Where(k => plan.Slots[k].Path == p && plan.Slots[k].List == list && plan.Slots[k].Kind is not ("Kind" or "Null" or "Const")).ToArray();
+            var found = At(path).Where(k => plan.Slots[k].Kind != "Object").ToArray();
+            if (found.Length == 0)
+            {
+                // The entry's Versioning, a value with no bytes: the break its data ended at, by the field after each
+                // break (there, the data went on past the break)
+                if (def.Name != "Versioning" || def.Source == null || et == null || !FlagsRaw.IsEnumKind(c.Kind) || LinkByteWalker.AfterBreaks(schema.Model, def.Object) is not { } after) return null;
+                string obj = path[..^"Versioning".Length];
+                int width = System.Runtime.InteropServices.Marshal.SizeOf(Enum.GetUnderlyingType(et));
+                var afterSlots = new int[after.Count][];
+                var values = new byte[after.Count][];
+                for (int q = 0; q < after.Count; q++)
+                {
+                    afterSlots[q] = At(obj + after[q]);
+                    if (afterSlots[q].Length == 0 || !Enum.TryParse(et, "Break" + q.ToString(System.Globalization.CultureInfo.InvariantCulture), out object? member) || member == null) return null;
+                    long n = Convert.ToInt64(member, System.Globalization.CultureInfo.InvariantCulture);
+                    values[q] = new byte[width];
+                    for (int b = 0; b < width; b++) values[q][b] = (byte)(n >> (8 * b));
+                }
+                if (RawColumn.Entry(c, def, 0, width, et) is not { } state) return null;
+                slots[i] = Array.Empty<int>(); zero[i] = new byte[width]; breaks[i] = (afterSlots, values); readers[i] = state;
+                continue;
+            }
+            var first = plan.Slots[found[0]];
+            if (found.Any(k => plan.Slots[k].Kind != first.Kind || plan.Slots[k].Size != first.Size || plan.Slots[k].Encoding != first.Encoding) || first.Size <= 0) return null;
+            // A field Mutagen holds null in some entries (the layout's Null: a navmesh info's second door list's Door in
+            // an entry of type 0): a link's zero bytes read as that; of any other kind, Mutagen says it
+            if (c.Kind != "FormLink" && plan.Slots.Any(s => s.Path == path && s.List == list && s.Kind == "Null")) return null;
+            // A yes/no stored as a whole number (the layout's encoding="bool": a navmesh vertex's IsOnEdge, an int32):
+            // true when it isn't zero
+            bool asBool = first.Encoding == "bool" && c.Kind == "Bool" && first.Kind is "U8" or "I8" or "U16" or "I16" or "U32" or "I32";
+            if (first.Encoding != null && !asBool) return null;
             RawColumn? rc = first.Kind == "FormID" ? (c.Kind == "FormLink" ? RawColumn.Entry(c, def, 0, 4, null) : null)
                 : first.Kind == "Bytes" ? (c.Kind == "ByteArray" ? RawColumn.Entry(c, def, 0, first.Size, null) : null)
-                : KindFits(first.Kind, c.Kind) ? RawColumn.Entry(c, def, 0, first.Size, et) : null;
+                : asBool || KindFits(first.Kind, c.Kind) ? RawColumn.Entry(c, def, 0, first.Size, et) : null;
             if (rc == null) return null;
             slots[i] = found; zero[i] = new byte[first.Size]; readers[i] = rc;
         }
-        return (slots, zero, readers);
+        return (slots, zero, breaks, readers);
     }
 
     /// <summary>The rows of one record by the plan; false when the record goes to Mutagen.</summary>
@@ -168,20 +217,30 @@ sealed partial class RawList
             if (_pPerSub && _pList < 0)
             {
                 // Each subrecord is an entry: its values at their places
-                if (!Row(c, r, -1, 0, new[] { outer }, plugin, rows)) return false;
+                if (!Row(c, r, -1, 0, -1, new[] { outer }, plugin, rows)) return false;
+            }
+            else if (_pInVarying)
+            {
+                // A list in the entries of a list whose entries differ in size (a navmesh's grid arrays, each with its
+                // own count of cells): in each entry of the outer list, the entries it has there
+                var counts = r.InCount[_pInner];
+                for (int k = 0; k < r.Count[_pList]; k++)
+                    for (int j = 0, n = counts == null ? 0 : counts[k]; j < n; j++)
+                        if (!Row(c, r, _pInner, j, k, new[] { (long)k, j }, plugin, rows)) return false;
             }
             else if (_pInner >= 0)
             {
-                // A list in the entries of a list that has at most one entry (a navmesh's grid arrays)
+                // A list in the entries of a list that has at most one entry (a layout whose list reads to the end of
+                // the subrecord, its entry a list that reads to the end too)
                 for (int k = 0; k < r.Count[_pList]; k++)
                     for (int j = 0; j < r.Count[_pInner]; j++)
-                        if (!Row(c, r, _pInner, j, new[] { (long)k, j }, plugin, rows)) return false;
+                        if (!Row(c, r, _pInner, j, -1, new[] { (long)k, j }, plugin, rows)) return false;
             }
             else
             {
                 int list = _pList;
                 for (int k = 0; k < r.Count[list]; k++)
-                    if (!Row(c, r, list, k, _pPerSub ? new[] { outer, k } : new long[] { k }, plugin, rows)) return false;
+                    if (!Row(c, r, list, k, -1, _pPerSub ? new[] { outer, k } : new long[] { k }, plugin, rows)) return false;
             }
             outer++;
         }
@@ -191,17 +250,31 @@ sealed partial class RawList
     static string SigText(uint sig) => System.Text.Encoding.ASCII.GetString(BitConverter.GetBytes(sig));
 
     /// <summary>One entry's row: its place, then each column read at its slot's place in entry <paramref name="k"/> of
-    /// list <paramref name="list"/> (-1: the subrecord's own values).</summary>
-    bool Row(ReadOnlySpan<byte> c, LayoutPlan.Placed r, int list, int k, long[] place, RawPlugin plugin, List<object?[]> rows)
+    /// list <paramref name="list"/> (-1: the subrecord's own values); <paramref name="outer"/>: for a list inside the
+    /// entries of a list whose entries differ in size, the outer list's entry (-1: any other list).</summary>
+    bool Row(ReadOnlySpan<byte> c, LayoutPlan.Placed r, int list, int k, int outer, long[] place, RawPlugin plugin, List<object?[]> rows)
     {
         var row = new object?[place.Length + _cols.Length];
         for (int i = 0; i < place.Length; i++) row[i] = place[i];
         for (int i = 0; i < _cols.Length; i++)
         {
             int at = -1, size = _pZero[i].Length;
+            if (_pBreaks[i] is { } breaks)
+            {
+                // The entry's Versioning: the first break whose next field the entry doesn't hold; none, zero
+                ReadOnlySpan<byte> state = _pZero[i];
+                for (int q = 0; q < breaks.After.Length; q++)
+                {
+                    bool there = false;
+                    foreach (int s in breaks.After[q]) there |= (list < 0 ? r.At[s] : outer >= 0 ? r.AtInner(s, list, outer, k) : r.AtEntry(s, list, k)) >= 0;
+                    if (!there) { state = breaks.Value[q]; break; }
+                }
+                if (_cols[i].Read(state, true, plugin, out row[place.Length + i]) != RawColumn.Outcome.Value) return false;
+                continue;
+            }
             foreach (int s in _pSlots[i])
             {
-                at = list < 0 ? r.At[s] : r.AtEntry(s, list, k);
+                at = list < 0 ? r.At[s] : outer >= 0 ? r.AtInner(s, list, outer, k) : r.AtEntry(s, list, k);
                 if (at >= 0) break;
             }
             // No bytes in this record (a Versioning below its form version): Mutagen's default, its zero bytes

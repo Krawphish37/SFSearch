@@ -14,7 +14,13 @@
 //   - Versioning formVersion="N" (C84: the children only from the record's form version N on);
 //   - Repeat count="N|$var|end" whose item is of a fixed size in the record (fixed-size values, Bytes of a fixed length,
 //     Versioning, no Switch), or count="end" whose item is a Repeat count="end" to the subrecord's end (at most one item:
-//     a navmesh's grid arrays).
+//     a navmesh's grid arrays);
+//   - with varying: true (the bulky readers ask for it, and the list and typed views where the plan without it ends
+//     early), a Repeat at the subrecord's level, counted or to the subrecord's end, whose entries differ in size: a Switch
+//     on a value kept in the entry, a counted list of fixed-size entries inside it, count="$a*$b" (a navmesh's GridSize x
+//     GridSize arrays, a navmesh info's second door list, a cell's water currents of three or four rows). Its entry's
+//     values are placed entry by entry (Placed.Each); a list inside such an entry by where it starts and how many
+//     entries it has in each entry of the outer list (Placed.InStart, InCount).
 // Every byte of the subrecord must be described, as the layout walk requires, or the run fails.
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
@@ -40,7 +46,9 @@ public sealed class LayoutPlan
 
     /// <summary>A list the layout names: its path (<c>Vertices</c>), the list it sits in (-1: none), and the slots of its
     /// entry.</summary>
-    public sealed record ListSlot(string Path, int Parent);
+    /// <param name="Varying">Its entries differ in size: each value's place is in <see cref="Placed.Each"/>, not at a
+    /// stride from the first entry's.</param>
+    public sealed record ListSlot(string Path, int Parent, bool Varying = false);
 
     public IReadOnlyList<Slot> Slots => _slots;
     public IReadOnlyList<ListSlot> Lists => _lists;
@@ -61,15 +69,28 @@ public sealed class LayoutPlan
         /// <summary>Per list: where its first entry starts, how many entries, how many bytes each.</summary>
         public int[] Start = Array.Empty<int>(), Count = Array.Empty<int>(), Stride = Array.Empty<int>();
         internal long[] Vars = Array.Empty<long>();
+        /// <summary>Per slot of a varying list's entry: its offset in each entry (-1: that entry doesn't hold it); null
+        /// for every other slot.</summary>
+        public int[]?[] Each = Array.Empty<int[]?>();
+        /// <summary>Per list inside a varying list's entry: where it starts and how many entries it has in each entry of
+        /// the outer list (its entries' size is its <see cref="Stride"/>, and <see cref="At"/> of its slots their offsets
+        /// in one of its entries); null for every other list.</summary>
+        public int[]?[] InStart = Array.Empty<int[]?>(), InCount = Array.Empty<int[]?>();
 
         /// <summary>The offset of entry <paramref name="k"/> of a list slot's value (<paramref name="slot"/> in list
-        /// <paramref name="list"/>), or -1.</summary>
-        public int AtEntry(int slot, int list, int k) => At[slot] < 0 ? -1 : At[slot] + k * Stride[list];
+        /// <paramref name="list"/>), or -1: a varying list's by <see cref="Each"/>, any other's by its stride.</summary>
+        public int AtEntry(int slot, int list, int k) => Each[slot] is { } each ? each[k] : At[slot] < 0 ? -1 : At[slot] + k * Stride[list];
+
+        /// <summary>The offset of entry <paramref name="k"/> of a slot's value in a list inside a varying list's entry
+        /// (<paramref name="slot"/> in list <paramref name="list"/>, in entry <paramref name="outer"/> of the outer list),
+        /// or -1.</summary>
+        public int AtInner(int slot, int list, int outer, int k) => At[slot] < 0 || InStart[list] is not { } start ? -1 : start[outer] + At[slot] + k * Stride[list];
     }
 
     public Placed NewPlaced() => new()
     {
         At = new int[_slots.Count], Start = new int[_lists.Count], Count = new int[_lists.Count], Stride = new int[_lists.Count], Vars = new long[_vars],
+        Each = new int[_slots.Count][], InStart = new int[_lists.Count][], InCount = new int[_lists.Count][],
     };
 
     /// <summary>
@@ -100,10 +121,21 @@ public sealed class LayoutPlan
         public readonly List<(long[] Values, Node[] Body)> Cases = cases; public readonly Node[]? Other = other;
     }
     sealed class Versioning(int from, Node[] body) : Node { public readonly int From = from; public readonly Node[] Body = body; }
-    sealed class Repeat(int list, long count, int var, bool end, Node[] item, bool itemToEnd) : Node
+    sealed class Repeat(int list, long count, int[] vars, bool end, Node[] item, bool itemToEnd) : Node
     {
-        public readonly int List = list, Var = var; public readonly long Count = count; public readonly bool End = end, ItemToEnd = itemToEnd;
+        public readonly int List = list; public readonly int[] Vars = vars; public readonly long Count = count; public readonly bool End = end, ItemToEnd = itemToEnd;
         public readonly Node[] Item = item;
+        /// <summary>The count: the number, times each kept value.</summary>
+        public long N(Placed r) { long n = Count; foreach (int v in Vars) { long x = r.Vars[v]; if (x < 0 || (n != 0 && x > int.MaxValue / n)) return -1; n *= x; } return n; }
+    }
+    /// <summary>A list whose entries differ in size, counted or (<c>End</c>) to the subrecord's end: the entry's nodes run
+    /// once per entry. <c>Inner</c>: the lists inside its entry.</summary>
+    sealed class Loop(int list, long count, int[] vars, bool end, Node[] item, int[] slots, int[] inner, int minSize) : Node
+    {
+        public readonly int List = list, MinSize = minSize; public readonly int[] Vars = vars, Slots = slots, Inner = inner; public readonly long Count = count;
+        public readonly bool End = end;
+        public readonly Node[] Item = item;
+        public long N(Placed r) { long n = Count; foreach (int v in Vars) { long x = r.Vars[v]; if (x < 0 || (n != 0 && x > int.MaxValue / n)) return -1; n *= x; } return n; }
     }
 
     sealed class NotPlanned(string why) : Exception(why);
@@ -114,8 +146,15 @@ public sealed class LayoutPlan
     public bool Partial { get; }
     public string? Stop { get; }
 
-    LayoutPlan(XElement content, IReadOnlyDictionary<string, XElement> defines)
+    /// <summary>The plan holds a list whose entries differ in size (<see cref="ListSlot.Varying"/>).</summary>
+    public bool HasVarying => _lists.Any(l => l.Varying);
+
+    readonly bool _varying;
+    bool _loose;
+
+    LayoutPlan(XElement content, IReadOnlyDictionary<string, XElement> defines, bool varying)
     {
+        _varying = varying;
         // The subrecord's elements one by one (a Define used at its top level read as its elements): the first one this
         // can't read ends the plan there, with what it compiled of it taken back
         var top = new List<XElement>();
@@ -203,7 +242,7 @@ public sealed class LayoutPlan
                 }
                 case "Switch":
                 {
-                    if (inItem) throw new NotPlanned("a Switch in a list's entry");
+                    if (inItem && !_loose) throw new NotPlanned("a Switch in a list's entry");
                     string on = e.Attribute("on")?.Value ?? throw new NotPlanned("a Switch on nothing");
                     if (!_varIndex.TryGetValue(on, out int v)) throw new NotPlanned($"a Switch on {on}, which isn't kept");
                     long mask = e.Attribute("mask")?.Value is { } mk ? Convert.ToInt64(mk, 16) : -1;
@@ -234,19 +273,51 @@ public sealed class LayoutPlan
                 {
                     string at = Join(path, field) + "[*]";
                     string count = e.Attribute("count")?.Value ?? throw new NotPlanned("a Repeat with no count");
-                    if (e.Attribute("endsAtZeros") != null || e.Attribute("prefix") != null || e.Attribute("index") != null) throw new NotPlanned("a Repeat of another form");
-                    if (inItem && count != "end") throw new NotPlanned("a counted list in a list's entry");
+                    if (e.Attribute("endsAtZeros") != null || e.Attribute("prefix") != null || e.Attribute("index") != null || e.Attribute("reversed") != null) throw new NotPlanned("a Repeat of another form");
+                    if (inItem && count != "end" && !_loose) throw new NotPlanned("a counted list in a list's entry");
+                    // The count: "end", or a product of numbers and kept values ($a*$b)
+                    long count0 = 1; var vars = new List<int>(); bool end = count == "end";
+                    if (!end)
+                        foreach (var part in count.Split('*'))
+                        {
+                            string t = part.Trim();
+                            if (t.StartsWith('$')) { if (!_varIndex.TryGetValue(t[1..], out int var)) throw new NotPlanned($"a count {count} not kept"); vars.Add(var); }
+                            else if (long.TryParse(t, NumberStyles.None, CultureInfo.InvariantCulture, out long k)) count0 *= k;
+                            else throw new NotPlanned($"a count {count}");
+                        }
+                    if (_loose && end) throw new NotPlanned("a list to the end in an entry of varying size");
+                    int slots0 = _slots.Count;
                     _lists.Add(new ListSlot(Join(path, field), list));
                     int li = _lists.Count - 1;
-                    var item = Compile(e.Elements(), at, li, defines, inItem: true);
-                    bool toEnd = item.Length == 1 && item[0] is Repeat { End: true };
-                    if (!toEnd && !Fixed(item)) throw new NotPlanned($"{at}: an entry of no fixed size");
-                    long count0 = 0; int var = -1; bool end = false;
-                    if (count == "end") end = true;
-                    else if (count.StartsWith('$')) { if (!_varIndex.TryGetValue(count[1..], out var)) throw new NotPlanned($"a count {count} not kept"); }
-                    else if (!long.TryParse(count, NumberStyles.None, CultureInfo.InvariantCulture, out count0)) throw new NotPlanned($"a count {count}");
-                    if (inItem && !end) throw new NotPlanned("a counted list in a list's entry");
-                    nodes.Add(new Repeat(li, count0, var, end, item, toEnd));
+                    // A list inside an entry of varying size is read as a list of its own: fixed-size entries
+                    bool loose = _loose;
+                    _loose = false;
+                    try
+                    {
+                        Node[] item;
+                        try
+                        {
+                            item = Compile(e.Elements(), at, li, defines, inItem: true);
+                            bool toEnd = item.Length == 1 && item[0] is Repeat { End: true };
+                            if (!toEnd && !Fixed(item)) throw new NotPlanned($"{at}: an entry of no fixed size");
+                            nodes.Add(new Repeat(li, end ? 0 : count0, vars.ToArray(), end, item, toEnd));
+                        }
+                        catch (NotPlanned) when (_varying && !inItem)
+                        {
+                            // Entries that differ in size: the entry's elements again, with a Switch, kept values and counted
+                            // lists allowed in it
+                            _slots.RemoveRange(slots0, _slots.Count - slots0);
+                            _lists.RemoveRange(li + 1, _lists.Count - li - 1);
+                            _loose = true;
+                            item = Compile(e.Elements(), at, li, defines, inItem: true);
+                            int min = MinSize(item);
+                            if (min <= 0) throw new NotPlanned($"{at}: an entry that may hold no bytes");
+                            _lists[li] = _lists[li] with { Varying = true };
+                            nodes.Add(new Loop(li, end ? 0 : count0, vars.ToArray(), end, item, Enumerable.Range(slots0, _slots.Count - slots0).Where(i => _slots[i].List == li).ToArray(),
+                                Enumerable.Range(li + 1, _lists.Count - li - 1).Where(i => _lists[i].Parent == li).ToArray(), min));
+                        }
+                    }
+                    finally { _loose = loose; }
                     break;
                 }
                 default:
@@ -257,7 +328,7 @@ public sealed class LayoutPlan
                     // A list's element named by its FormKey (Keywords[3].FormKey) is the element itself
                     string? f = field == "FormKey" && path.EndsWith("[*]", StringComparison.Ordinal) ? "." : field;
                     int slot = f == null ? -1 : Add(Join(path, f), n, size, e.Attribute("encoding")?.Value, list, null);
-                    int var = name == null ? -1 : inItem ? throw new NotPlanned("a kept value in a list's entry") : Var(name);
+                    int var = name == null ? -1 : inItem && !_loose ? throw new NotPlanned("a kept value in a list's entry") : Var(name);
                     nodes.Add(new Val(size, slot, var, n is "I8" or "I16" or "I32"));
                     break;
                 }
@@ -273,6 +344,9 @@ public sealed class LayoutPlan
         Versioning v => Fixed(v.Body),
         _ => false,
     });
+
+    /// <summary>The bytes an entry of varying size holds at least: its values outside any Switch, Versioning or list.</summary>
+    static int MinSize(Node[] item) => item.Sum(x => x is Val v ? v.Size : 0);
 
     // ------------------------------------------------------------------ running
 
@@ -324,12 +398,88 @@ public sealed class LayoutPlan
                     }
                     // The entry's size and its values' places in it, the same for every entry of this record
                     if (!Measure(rp.Item, ref rel, formVersion, r)) return false;
-                    long n = rp.End ? (rel == 0 ? 0 : (c.Length - p) / rel) : rp.Var >= 0 ? r.Vars[rp.Var] : rp.Count;
+                    long n = rp.End ? (rel == 0 ? 0 : (c.Length - p) / rel) : rp.N(r);
                     if (rp.End && rel > 0 && (c.Length - p) % rel != 0) return false;
                     if (n < 0 || n > int.MaxValue || p + n * rel > c.Length) return false;
                     r.Start[rp.List] = p; r.Count[rp.List] = (int)n; r.Stride[rp.List] = rel;
                     // The entry's values: their places in the first entry
                     Shift(rp.Item, p, formVersion, r);
+                    p += (int)(n * rel);
+                    break;
+                }
+                case Loop lp:
+                {
+                    // (to the subrecord's end: at most as many entries as the bytes left hold of the shortest)
+                    long n = lp.End ? (c.Length - p) / lp.MinSize : lp.N(r);
+                    if (n < 0 || n * lp.MinSize > c.Length - p) return false;
+                    r.Start[lp.List] = p; r.Count[lp.List] = 0; r.Stride[lp.List] = 0;
+                    foreach (int slot in lp.Slots)
+                    {
+                        if (r.Each[slot] is not { } each || each.Length < n) r.Each[slot] = each = new int[Math.Max((int)n, 16)];
+                        Array.Fill(each, -1, 0, (int)n);
+                    }
+                    foreach (int inner in lp.Inner)
+                    {
+                        if (r.InStart[inner] is not { } start || start.Length < n) { r.InStart[inner] = new int[Math.Max((int)n, 16)]; r.InCount[inner] = new int[Math.Max((int)n, 16)]; }
+                        Array.Clear(r.InCount[inner]!, 0, (int)n);
+                    }
+                    int k = 0;
+                    if (lp.End)
+                    {
+                        for (; p < c.Length; k++)
+                            if (k >= n || !ExecEntry(lp.Item, c, ref p, formVersion, r, k)) return false;
+                    }
+                    else
+                    {
+                        for (; k < n; k++)
+                            if (!ExecEntry(lp.Item, c, ref p, formVersion, r, k)) return false;
+                    }
+                    r.Count[lp.List] = k;
+                    break;
+                }
+                default: return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>One entry of a list whose entries differ in size: its values placed for entry <paramref name="k"/>, a
+    /// list inside it passed over.</summary>
+    static bool ExecEntry(Node[] nodes, ReadOnlySpan<byte> c, ref int p, int formVersion, Placed r, int k)
+    {
+        foreach (var node in nodes)
+        {
+            switch (node)
+            {
+                case Val v:
+                    if (p + v.Size > c.Length) return false;
+                    if (v.Slot >= 0) { r.Each[v.Slot]![k] = p; if (r.At[v.Slot] < 0) r.At[v.Slot] = p; }
+                    if (v.Var >= 0) r.Vars[v.Var] = Number(c.Slice(p, v.Size), v.Signed);
+                    p += v.Size;
+                    break;
+                case Mark m:
+                    r.Each[m.Slot]![k] = p; if (r.At[m.Slot] < 0) r.At[m.Slot] = p;
+                    break;
+                case Switch sw:
+                {
+                    long value = r.Vars[sw.Var] & sw.Mask;
+                    Node[]? body = sw.Other;
+                    foreach (var (values, b) in sw.Cases) if (Array.IndexOf(values, value) >= 0) { body = b; break; }
+                    if (body == null || !ExecEntry(body, c, ref p, formVersion, r, k)) return false;
+                    break;
+                }
+                case Versioning ver:
+                    if (formVersion >= ver.From && !ExecEntry(ver.Body, c, ref p, formVersion, r, k)) return false;
+                    break;
+                case Repeat rp:
+                {
+                    // A list of fixed-size entries inside the entry: its entry's size and its values' places in one (the
+                    // same in every entry of the outer list), where it starts here and how many entries it has
+                    int rel = 0;
+                    if (!Measure(rp.Item, ref rel, formVersion, r)) return false;
+                    long n = rp.N(r);
+                    if (n < 0 || n * rel > c.Length - p || r.InStart[rp.List] is not { } start) return false;
+                    start[k] = p; r.InCount[rp.List]![k] = (int)n; r.Stride[rp.List] = rel;
                     p += (int)(n * rel);
                     break;
                 }
@@ -380,19 +530,20 @@ public sealed class LayoutPlan
 
     // ------------------------------------------------------------------ the plans of a schema's layouts
 
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SchemaModel, ConcurrentDictionary<XElement, PlanHolder>> Plans = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SchemaModel, ConcurrentDictionary<XElement, PlanHolder>> Plans = new(), PlansVarying = new();
     sealed record PlanHolder(LayoutPlan? Plan, string? Why);
 
     /// <summary>
     /// The plan of one Sub or SubRepeat element of a layout (its content); null when its content isn't of the form this
-    /// reads (<paramref name="why"/> says what). Compiled once per schema.
+    /// reads (<paramref name="why"/> says what). Compiled once per schema. <paramref name="varying"/>: lists whose entries
+    /// differ in size are planned too (see the file's head); without it the plan ends before the first such list.
     /// </summary>
-    public static LayoutPlan? Of(SchemaModel m, XElement sub, out string? why)
+    public static LayoutPlan? Of(SchemaModel m, XElement sub, out string? why, bool varying = false)
     {
-        var h = Plans.GetValue(m, _ => new ConcurrentDictionary<XElement, PlanHolder>(ReferenceEqualityComparer.Instance)).GetOrAdd(sub, s =>
+        var h = (varying ? PlansVarying : Plans).GetValue(m, _ => new ConcurrentDictionary<XElement, PlanHolder>(ReferenceEqualityComparer.Instance)).GetOrAdd(sub, s =>
         {
             var defines = m.HandLayouts.Where(x => x.Kind == "Define" && x.Name != null).GroupBy(x => x.Name!).ToDictionary(g => g.Key, g => g.Last().Element, StringComparer.Ordinal);
-            try { return new PlanHolder(new LayoutPlan(s, defines), null); }
+            try { return new PlanHolder(new LayoutPlan(s, defines, varying), null); }
             catch (NotPlanned e) { return new PlanHolder(null, e.Message); }
         });
         why = h.Why;

@@ -359,7 +359,7 @@ static class HeavyPart
     static string PersLayout(Ctx ctx)
     {
         var e = ctx.Engine;
-        var row = e.Schema.Model.Objects["PERS"].Fields.Single(f => f.Path == "Items");
+        var row = e.Schema.Model.Objects["PersistentIdsForm"].Fields.Single(f => f.Path == "Items");
         Check(row.CustomSubrecords == "XXXX,DAT2" && row.FilledBy == "ItemsParse", $"the schema gives PERS.Items the subrecords {row.CustomSubrecords}, filled by {row.FilledBy}");
         if (ctx.DataIndex.Plugin("BlueprintShips-Starfield.esm") == null) return "(BlueprintShips-Starfield.esm isn't in Data: the PERS layout is skipped.)";
         e.Sessions.Use("BlueprintShips-Starfield.esm");
@@ -391,16 +391,16 @@ static class HeavyPart
         int k = items!.Items - 1;
         var part = e.ReadPart(layout, new Dictionary<string, IReadOnlyCollection<int>?> { ["Items"] = new[] { k } });
         var card = e.PartCard(part);
-        var v = FieldLookup.Fields(e.Schema, card, new[] { $"Items[{k}].Items[3].Record", $"Items[{k}].Items[3].Unknown1" });
+        var v = FieldLookup.Fields(e.Schema, card, new[] { $"Items[{k}].Items[3].Record", $"Items[{k}].Items[3].PersistentId" });
         bool allow = e.AllowHeavy;
         e.AllowHeavy = true;
         try
         {
-            var pers = (IPERSGetter)e.Load(r).Record;
+            var pers = (IPersistentIdsFormGetter)e.Load(r).Record;
             Check(pers.Items!.Count == items.Items, $"Mutagen has {pers.Items.Count} items, the layout {items.Items}");
             var item = pers.Items[k].Items[3];
             Check(v[0].Json?.GetValue<string>() == item.Record.FormKey.ToString(), $"Items[{k}].Items[3].Record = {v[0].Json}, Mutagen {item.Record.FormKey}");
-            Check(v[1].Json?.ToJsonString() == item.Unknown1.ToString(CultureInfo.InvariantCulture), $"Items[{k}].Items[3].Unknown1 = {v[1].Json}, Mutagen {item.Unknown1}");
+            Check(v[1].Json?.ToJsonString() == item.PersistentId.ToString(CultureInfo.InvariantCulture), $"Items[{k}].Items[3].PersistentId = {v[1].Json}, Mutagen {item.PersistentId}");
         }
         finally { e.AllowHeavy = allow; }
         return $"The PERS of BlueprintShips-Starfield.esm: Items[{k}].Items[3] of {N(items.Items)} DAT2 items read in part, equal to Mutagen's.";

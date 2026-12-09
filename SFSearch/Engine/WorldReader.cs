@@ -27,20 +27,20 @@ namespace SFSearch.Engine
     public sealed class WorldReader
     {
         /// <summary>Changes whenever a byte reader changes what it finds: part of the world link files' builder key.</summary>
-        public const int Version = 1;
+        public const int Version = 2;
 
         /// <summary>The paths the byte readers give, as the walk names them.</summary>
         public static readonly string[] ReaderPaths =
         {
             "Traversals[*].Traversal",
-            "NavmeshGeometry.Parent.Parent", "NavmeshGeometry.Parent.UnusedWorldspaceParent", "NavmeshGeometry.EdgeLinks[*].Mesh", "NavmeshGeometry.DoorTriangles[*].Door",
+            "NavmeshGeometry.Parent.Parent", "NavmeshGeometry.Parent.ParentWorld", "NavmeshGeometry.EdgeLinks[*].Mesh", "NavmeshGeometry.DoorTriangles[*].Door",
             "SurfacePatterns[*]", "SurfacePatterns2[*]",
             "MapInfos[*].NavigationMesh", "MapInfos[*].MergedTo[*]", "MapInfos[*].PreferredMerges[*]", "MapInfos[*].LinkedDoors[*].Door",
             "MapInfos[*].Traversals[*].CellOrObject", "MapInfos[*].Traversals[*].Traversal", "MapInfos[*].Traversals[*].FromNavmesh", "MapInfos[*].Traversals[*].ToNavmesh",
-            "MapInfos[*].PathingCell.ParentWorld", "MapInfos[*].PathingCell.ParentCell",
+            "MapInfos[*].PathingCell.ParentWorld", "MapInfos[*].PathingCell.ParentCell", "MapInfos[*].DynamicLinkedDoors[*].Door",
         };
         const int FTraversal = 0, FNavParent = 1, FNavUnusedWorld = 2, FNavEdge = 3, FNavDoor = 4, FPatterns = 5, FPatterns2 = 6,
-            FMiMesh = 7, FMiMerged = 8, FMiPreferred = 9, FMiDoor = 10, FMiTravCell = 11, FMiTravTrav = 12, FMiTravFrom = 13, FMiTravTo = 14, FMiWorld = 15, FMiCell = 16;
+            FMiMesh = 7, FMiMerged = 8, FMiPreferred = 9, FMiDoor = 10, FMiTravCell = 11, FMiTravTrav = 12, FMiTravFrom = 13, FMiTravTo = 14, FMiWorld = 15, FMiCell = 16, FMiDynamicDoor = 17;
 
         const uint Xxxx = 0x58585858, Bfcb = 0x42434642, Bfce = 0x45434642;
         const uint SigCell = 0x4C4C4543, SigNavm = 0x4D56414E, SigSftr = 0x52544653, SigNavi = 0x4956414E;
@@ -228,7 +228,7 @@ namespace SFSearch.Engine
         // ---------------------------------------------------------------- The byte readers (SFSearch.Records\WorldBytes.cs)
         /// <summary>WorldBytes' field numbers as this reader's: the two kinds of navmesh parent are one path to the walk.</summary>
         static readonly int[] FromBytes = { FTraversal, FNavParent, FNavParent, FNavUnusedWorld, FNavEdge, FNavDoor, FPatterns, FPatterns2,
-            FMiMesh, FMiMerged, FMiPreferred, FMiDoor, FMiTravCell, FMiTravTrav, FMiTravFrom, FMiTravTo, FMiWorld, FMiCell };
+            FMiMesh, FMiMerged, FMiPreferred, FMiDoor, FMiTravCell, FMiTravTrav, FMiTravFrom, FMiTravTo, FMiWorld, FMiCell, FMiDynamicDoor };
 
         /// <summary>Takes WorldBytes' links into the record's rows: a null link isn't listed (the walk doesn't list it).</summary>
         sealed class Sink(WorldReader reader) : IWorldLinkSink

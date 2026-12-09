@@ -298,7 +298,7 @@ static class WorldReadTests
     {
         var typed = c.Engine.Views.Catalog("PlacedObject").Typed;
         var v = c.Engine.Views.Catalog("PlacedObject").Lists["PlacedObject_Components_Items"];
-        var cols = new[] { "Ender_ObjectType", "Ender_Unknown1", "Row0_X", "Translation_W", "Unknown3" };
+        var cols = new[] { "Ender_ObjectType", "Ender_Unused", "Row0_X", "Translation_W", "ScaleZ" };
         var raw = RawList.For(v, cols, c.Schema, typed) ?? throw new TestFailed("PlacedObject_Components_Items' ender columns aren't read from the bytes");
         var direct = DirectList.For(v, cols, Language)!;
         var said = new List<string>();

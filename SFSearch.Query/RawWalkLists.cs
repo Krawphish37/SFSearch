@@ -211,7 +211,7 @@ sealed partial class RawList
         /// encoding ("U8:speed"); any other is unread.</summary>
         public void Encoded(string path, FieldDef field, int subrecord, int at, int end, string layoutKind, string encoding)
         {
-            if (encoding is not ("speed" or "10min" or "/255" or "/1000" or "length" or "decimal")) { ((IRecordValueSink)this).Unread(path, "a value Mutagen's hand-written code works out from the bytes"); return; }
+            if (encoding is not ("speed" or "10min" or "/255" or "/1000" or "length" or "decimal" or "number" or "*2")) { ((IRecordValueSink)this).Unread(path, "a value Mutagen's hand-written code works out from the bytes"); return; }
             LaidOut(path, field, subrecord, at, end, layoutKind + ":" + encoding);
         }
         bool Kept(string path)
@@ -626,7 +626,26 @@ sealed partial class RawList
                     };
                 }
                 if (f.Kind != "Float" || c.Kind != "Float") return null;
-                // A leveled list's chance of none before form version 510: a byte of 255 (Mutagen's GetChance: chance / 255f)
+                // A float in the stored form its record XML names for an older form version (layoutEncoding
+                // formVersion<N:old;new, which the walk settles by the record's form version): a whole number that is
+                // the value (a leveled list's chance of none before 510, a byte: Mutagen's GetChance; an effect's Area up
+                // to 221, an int32: FillBinaryAreaCustom), or a float Mutagen doubles (an attack's HitCone before 372 and
+                // ActionPointsMult before 281: value * 2). Mutagen's own arithmetic, then read as that float's bytes are
+                if (laid is "U8:number" or "I32:number" or "F32:*2")
+                {
+                    if (RawColumn.Entry(c, f, 0, 4, null) is not { } asFloat) return null;
+                    int width = laid == "U8:number" ? 1 : 4;
+                    return (b, p) =>
+                    {
+                        if (b.Length != width) return (false, null);
+                        float v = laid == "U8:number" ? b[0] : laid == "I32:number" ? BinaryPrimitives.ReadInt32LittleEndian(b) : BinaryPrimitives.ReadSingleLittleEndian(b) * 2;
+                        Span<byte> four = stackalloc byte[4];
+                        BinaryPrimitives.WriteSingleLittleEndian(four, v);
+                        return asFloat.Read(four, true, p, out var x) == RawColumn.Outcome.Value ? (true, x) : (false, null);
+                    };
+                }
+                // A leveled list's chance of none before form version 510 in Mutagen up to fixes.30: a byte of 255 (its
+                // GetChance: chance / 255f)
                 if (laid == "U8:/255") return (b, _) => b.Length != 1 ? (false, null) : (true, DirectColumn.Real(b[0] / 255f));
                 // A PC level multiplier: a uint16 of thousandths (Mutagen's FillBinaryLevelCustom: the number as a float, over 1000)
                 if (laid == "U16:/1000")
@@ -731,9 +750,11 @@ sealed partial class RawList
             if (f.Kind == "Bool" && f.Size == 0) return c.Kind == "Bool" ? (b, _) => b.Length == 0 ? (true, 1L) : (false, null) : null;
             if (ReadKind(f) is not { } kind) return null;
             // (a value Mutagen's hand-written code reads isn't read here, but one the record XML places, or an enum it
-            // keeps without some bits, which the walk gives whole: an NPC's Flags, a colour record's)
+            // keeps without some bits, which the walk gives whole: an NPC's Flags, a colour record's; nor a link of a list
+            // Mutagen's MOLM reader fills as a count and links, which the walk places as a plain list's: a model's
+            // MaterialSwaps)
             bool dropped = f.Kind == "Enum" && f.LayoutDroppedBits != null && f.LayoutEncoding == null && f.LayoutBits == null && f.LayoutPresentWhen == null;
-            if (f.Custom && f.LayoutOffset == null && !dropped || f.Source != null) return null;
+            if (f.Custom && f.LayoutOffset == null && !dropped && !LinkByteWalker.StepList(f) || f.Source != null) return null;
             if (f.LayoutMask is var (mask, shift))
             {
                 // A field of bits of one byte (the record XML's layoutBits: a condition's CompareOperator, Flags, UseAliases,

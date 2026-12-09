@@ -20,23 +20,23 @@ static class ProfileLinkTests
         var parts = new List<string>();
         var s = ctx.Session;
         var report = new ProfileReport(s);
-        var a = report.Run(report.Plan(new ProfileOptions { Fields = new[] { "PlacedObject.GroupedPackIn.GNAM", "PlacedObject.GroupedPackIn.JNAM", "PlacedObject.GroupedPackIn.HNAM" }, In = string.Join(",", Plugins) }));
+        var a = report.Run(report.Plan(new ProfileOptions { Fields = new[] { "PlacedObject.GroupedPackIn.TopLevelPackIn", "PlacedObject.GroupedPackIn.ChildPackIn", "PlacedObject.GroupedPackIn.GroupMarkerReference" }, In = string.Join(",", Plugins) }));
         ctx.WriteReport("profile-links.txt", a.ToText(new ReportTextOptions { Detail = true }));
 
         // Mutagen read directly: each placed object's GroupedPackIn
-        var uses = new Dictionary<string, Dictionary<FormKey, long>> { ["GNAM"] = new(), ["JNAM"] = new(), ["HNAM"] = new() };
-        var nulls = new Dictionary<string, long> { ["GNAM"] = 0, ["JNAM"] = 0, ["HNAM"] = 0 };
+        var uses = new Dictionary<string, Dictionary<FormKey, long>> { ["TopLevelPackIn"] = new(), ["ChildPackIn"] = new(), ["GroupMarkerReference"] = new() };
+        var nulls = new Dictionary<string, long> { ["TopLevelPackIn"] = 0, ["ChildPackIn"] = 0, ["GroupMarkerReference"] = 0 };
         foreach (string p in Plugins)
             foreach (var r in s.Engine.Sessions.Get(p).Mod.EnumerateMajorRecords<IPlacedObjectGetter>())
             {
                 if (r.GroupedPackIn is not { } g) continue;
-                foreach (var (name, link) in new[] { ("GNAM", g.GNAM.FormKeyNullable), ("JNAM", g.JNAM.FormKeyNullable), ("HNAM", g.HNAM.FormKeyNullable) })
+                foreach (var (name, link) in new[] { ("TopLevelPackIn", g.TopLevelPackIn.FormKeyNullable), ("ChildPackIn", g.ChildPackIn.FormKeyNullable), ("GroupMarkerReference", g.GroupMarkerReference.FormKeyNullable) })
                 {
                     if (link is not { IsNull: false } k) { nulls[name]++; continue; }
                     uses[name][k] = uses[name].GetValueOrDefault(k) + 1;
                 }
             }
-        foreach (var name in new[] { "GNAM", "JNAM", "HNAM" })
+        foreach (var name in new[] { "TopLevelPackIn", "ChildPackIn", "GroupMarkerReference" })
         {
             var f = a.Fields.Single(x => x.Target.Name == "PlacedObject.GroupedPackIn." + name);
             var lc = f.Links ?? throw new TestFailed($"{name}: no link census");

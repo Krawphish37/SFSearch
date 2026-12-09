@@ -356,9 +356,9 @@ static class RealTests
         var c = ctx.Compare;
         var cases = new (string Plugin, string FormKey, string Rule)[]
         {
-            ("00vv-unfamiliarfaces.esm", "27F189:Starfield.esm", "unknown or unused bytes (Unknown)"),                 // CELL XCLC padding
-            ("sfta02.esm", "08AE04:Starfield.esm", "unknown or unused bytes (LevelUnknown)"),                           // REFR XLOC padding
-            ("MissionsGalore.esm", "13F2C4:Starfield.esm", "unknown or unused bytes (Unknown2)"),                       // SMQN condition padding
+            ("00vv-unfamiliarfaces.esm", "27F189:Starfield.esm", "unknown or unused bytes (Unused)"),                  // CELL XCLC padding (Unknown in Mutagen 0.55.0)
+            ("sfta02.esm", "08AE04:Starfield.esm", "unknown or unused bytes (LevelUnused)"),                            // REFR XLOC padding (LevelUnknown before)
+            ("MissionsGalore.esm", "13F2C4:Starfield.esm", "unknown or unused bytes (Unused2)"),                        // SMQN condition padding (Unknown2 before)
             ("aa50_longwatch.esm", "2F99F8:Starfield.esm", "unknown or unused bytes (Unused)"),                         // LVLO Unused
             ("N12_EnergyShields.esm", "132305:Starfield.esm", "a location added (XLRL) to a temporary reference"),      // REFR XLRL added
             ("darkstarpatch_terranarmada.esm", "0A9B43:SFBGS050.esm", "factions (SNAM) in another order"),              // NPC_ factions

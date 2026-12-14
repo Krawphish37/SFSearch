@@ -1,4 +1,4 @@
-![SFSearch: Starfield plugin data for AI coding agents](.github/social-preview.png)
+![SFSearch: Starfield plugin data search for AI coding agents](.github/social-preview.png)
 
 SFSearch reads Starfield plugins (`.esm`, `.esp`) and answers questions about them. It's built for AI coding agents working on Starfield mods: Claude Code, Codex, Cursor and the like. You can run it by hand too.
 

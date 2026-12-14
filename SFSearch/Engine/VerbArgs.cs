@@ -13,7 +13,7 @@ namespace SFSearch.Engine
     /// </summary>
     public sealed class VerbSpec
     {
-        /// <summary>The verb as typed (query2), for the error lines.</summary>
+        /// <summary>The verb as typed (query), for the error lines.</summary>
         public required string Verb { get; init; }
         /// <summary>Arguments filled from the words that aren't options, in this order.</summary>
         public string[] Positional { get; init; } = Array.Empty<string>();

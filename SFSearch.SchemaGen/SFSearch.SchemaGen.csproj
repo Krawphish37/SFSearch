@@ -6,6 +6,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>schemagen</AssemblyName>
     <RootNamespace>SFSearch.SchemaGen</RootNamespace>
+    <!-- Built once, the same for every platform: without this, publishing SFSearch for one platform (-r win-x64) builds
+         the generator a second time for that platform and stops on the duplicate files (NETSDK1152). -->
+    <IsRidAgnostic>true</IsRidAgnostic>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

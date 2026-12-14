@@ -7,7 +7,7 @@
 // its header's FormID (4 bytes at 12) and every link the bytes give (LinkPlan.Links: the fixed places, then the byte
 // walk, the same links profile --subrecords "*" counts, held against Mutagen by sfsreport-tests link-census) are each
 // classified against the plugin's masters with SFSearch's own reading of the three numberings (FormIdResolver,
-// FormIdForms; check2's per-plugin "Own FormIDs" line reads the same way). Nothing goes through Mutagen.
+// FormIdForms; check's per-plugin "Own FormIDs" line reads the same way). Nothing goes through Mutagen.
 // J98: Mutagen's fixes.20 makes the Starfield FormID-form logic public (C58: StoredFormIdForm with PastTheList and the
 // master-index reading); when SFSearch moves to it, Kind() below classifies with Mutagen's code instead of
 // FormIdResolver/FormIdForms, which C58's list of SFSearch deletions names.
@@ -361,7 +361,7 @@ public sealed class FormIdsAnswer : ReportAnswer
     {
         var t = Totals;
         body.Head.Add($"How the FormIDs in {(Type != null ? $"the {Type} records" : "the records")} of {Set.Shown} are stored, from the files' bytes: {N(t.Records)} records of {Plural(PluginsRead, "plugin")}; {N(t.Headers.Sum())} record headers and {N(t.LinksNotNull)} links that aren't null ({N(t.Links[(int)StoredKind.Null])} null).");
-        body.Head.Add("A FormID names a master's record by its index in one of three numberings (the full index: its top byte; Medium: FD and 2 hex digits; Small: FE and 3), or the plugin's own record by the index right after its masters of that numbering. An index further on is past the master list: the game and Mutagen read it as the plugin's own record. A Small plugin's own form is FE, a Medium one's FD; the full index reads the same in any plugin (the Creation Kit writes it). check2 <plugin> names each record of a plugin that mixes its own forms.");
+        body.Head.Add("A FormID names a master's record by its index in one of three numberings (the full index: its top byte; Medium: FD and 2 hex digits; Small: FE and 3), or the plugin's own record by the index right after its masters of that numbering. An index further on is past the master list: the game and Mutagen read it as the plugin's own record. A Small plugin's own form is FE, a Medium one's FD; the full index reads the same in any plugin (the Creation Kit writes it). check <plugin> names each record of a plugin that mixes its own forms.");
         body.RowNoun = "rows";
         body.Head.Add("");
         body.Head.Add("| Stored as | Record headers | Links | Plugins | Record types (most first) |");

@@ -16,9 +16,9 @@ using SFSearch.Service;
 namespace SFSearch.Engine
 {
     /// <summary>
-    /// The reports of SFSearch.Reports inside SFSearch (milestones M11 and M8): check (tool sfs_check, verb check2),
-    /// and the verbs reached through sfs_run: leveled2, dialogue2, sources2, archive2, assets2, materials2, scripts2,
-    /// changes2. Each stands on the engine's own header index and record engine. No record data is stored. The small
+    /// The reports of SFSearch.Reports inside SFSearch (milestones M11 and M8): check (tool sfs_check, verb check),
+    /// and the verbs reached through sfs_run: leveled, dialogue, sources, archive, assets, materials, scripts,
+    /// changes. Each stands on the engine's own header index and record engine. No record data is stored. The small
     /// files two reports keep (decompiled scripts, the history log) go under kept\ in the SFSearch home, because the
     /// scratch folder is emptied at every service start.
     /// </summary>
@@ -36,7 +36,7 @@ namespace SFSearch.Engine
             Report(answer, a, verb, known, (s, _, _) => work(s), after);
 
         /// <summary>
-        /// The same, for a report that pages by what it searched (<see cref="ISearchPage"/>: archive2 grep): the work
+        /// The same, for a report that pages by what it searched (<see cref="ISearchPage"/>: archive grep): the work
         /// gets the cursor's start and the page's characters, and stops once its page is full; its answer is printed
         /// whole, and the [more] line counts what was searched.
         /// </summary>
@@ -87,13 +87,13 @@ namespace SFSearch.Engine
                 }
                 after?.Invoke(result);
             }
-            catch (ReportException e) { answer.Fail(e.Message.Replace("\r", "").Replace("\n", "; "), e.Fix ?? "check the names: find shows what a FormID or EditorID is, loadorder2 lists the plugins"); }
-            catch (CompareException e) { answer.Fail(e.Message.Replace("\r", "").Replace("\n", "; "), e.Fix ?? "check the names: find shows what a FormID or EditorID is, loadorder2 lists the plugins"); }
-            catch (RecordException e) { answer.Fail(e.Message.Split('\n')[0], "ask again; loadorder2 problems lists what is wrong with a plugin"); }
+            catch (ReportException e) { answer.Fail(e.Message.Replace("\r", "").Replace("\n", "; "), e.Fix ?? "check the names: find shows what a FormID or EditorID is, loadorder lists the plugins"); }
+            catch (CompareException e) { answer.Fail(e.Message.Replace("\r", "").Replace("\n", "; "), e.Fix ?? "check the names: find shows what a FormID or EditorID is, loadorder lists the plugins"); }
+            catch (RecordException e) { answer.Fail(e.Message.Split('\n')[0], "ask again; loadorder problems lists what is wrong with a plugin"); }
             catch (FileNotFoundException e) { answer.Fail(e.Message.Split('\n')[0], "check the name or the path; set the Data folder with SetData, or the SFSEARCH_DATA environment variable"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
             {
-                answer.Fail($"the report couldn't be made ({e.Message.Split('\n')[0].TrimEnd('.')})", "ask again; if it stays, loadorder2 problems shows which plugin is at fault");
+                answer.Fail($"the report couldn't be made ({e.Message.Split('\n')[0].TrimEnd('.')})", "ask again; if it stays, loadorder problems shows which plugin is at fault");
             }
             catch (Exception e) when (e is not OutOfMemoryException and not StackOverflowException and not System.Threading.ThreadAbortException)
             {
@@ -105,7 +105,7 @@ namespace SFSearch.Engine
             }
         }
 
-        /// <summary>For the service's indexer lane, once per service (fix-s33h): the material paths materials2 tells from what Data names,
+        /// <summary>For the service's indexer lane, once per service (fix-s33h): the material paths materials tells from what Data names,
         /// gathered and kept in the scratch folder for every worker, unless they are there already. A line for the log.</summary>
         public static string WarmMaterialPaths()
         {
@@ -128,7 +128,7 @@ namespace SFSearch.Engine
 
         static void RunVerb(List<string> args, string help, VerbSpec spec, Action<ToolArgs, EngineAnswer> run)
         {
-            if (args.Count == 0 && spec.Positional.Length > 0 && spec.Verb != "changes2" || args.Any(x => x is "--help" or "-h" or "/?")) { Console.WriteLine(help); return; }
+            if (args.Count == 0 && spec.Positional.Length > 0 && spec.Verb != "changes" || args.Any(x => x is "--help" or "-h" or "/?")) { Console.WriteLine(help); return; }
             var answer = new EngineAnswer();
             var given = spec.Parse(args, answer);
             if (given != null) run(new ToolArgs(given), answer);
@@ -146,7 +146,7 @@ namespace SFSearch.Engine
 
         // ---------------------------------------------------------------- check
         public const string CheckHelp = """
-            check2 <plugin> [--what records|itm|assets|materials|roundtrip|all] [--world] [--beside] [--like-xedit] [--detail]
+            check <plugin> [--what records|itm|assets|materials|roundtrip|all] [--world] [--beside] [--like-xedit] [--detail]
                    [--max-chars N] [--cursor C] [--all] [--allow-heavy] [--json]
               Is this plugin built right? Read live from the plugin file. No database is read or built.
 
@@ -180,7 +180,7 @@ namespace SFSearch.Engine
             """;
 
         static readonly string[] CheckKnown = { "plugin", "what", "world", "beside", "allow_heavy", "all", "like_xedit", "detail", "max_chars", "cursor", "language" };
-        static readonly VerbSpec CheckSpec = Spec("check2", new[] { "plugin" }, new[] { "what" }, new[] { "world", "beside", "allow_heavy", "all", "like_xedit" });
+        static readonly VerbSpec CheckSpec = Spec("check", new[] { "plugin" }, new[] { "what" }, new[] { "world", "beside", "allow_heavy", "all", "like_xedit" });
         static readonly string[] CheckParts = { "records", "itm", "assets", "materials", "roundtrip" };
 
         public static void CheckTool(IReadOnlyDictionary<string, JsonElement> args)
@@ -267,12 +267,12 @@ namespace SFSearch.Engine
                 answer.Lines(lines, 0, offset, maxChars, n => Cursors.Make(n, question));
                 if (failed) Environment.ExitCode = 1;
             }
-            catch (ReportException e) { answer.Fail(e.Message.Replace("\r", "").Replace("\n", "; "), e.Fix ?? "check the plugin's name: loadorder2 lists the plugins"); }
-            catch (CompareException e) { answer.Fail(e.Message.Replace("\r", "").Replace("\n", "; "), e.Fix ?? "check the plugin's name: loadorder2 lists the plugins"); }
-            catch (RecordException e) { answer.Fail(e.Message.Split('\n')[0], "ask again; loadorder2 problems lists what is wrong with a plugin"); }
+            catch (ReportException e) { answer.Fail(e.Message.Replace("\r", "").Replace("\n", "; "), e.Fix ?? "check the plugin's name: loadorder lists the plugins"); }
+            catch (CompareException e) { answer.Fail(e.Message.Replace("\r", "").Replace("\n", "; "), e.Fix ?? "check the plugin's name: loadorder lists the plugins"); }
+            catch (RecordException e) { answer.Fail(e.Message.Split('\n')[0], "ask again; loadorder problems lists what is wrong with a plugin"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
             {
-                answer.Fail($"the check couldn't be made ({e.Message.Split('\n')[0].TrimEnd('.')})", "ask again; if it stays, loadorder2 problems shows which plugin is at fault");
+                answer.Fail($"the check couldn't be made ({e.Message.Split('\n')[0].TrimEnd('.')})", "ask again; if it stays, loadorder problems shows which plugin is at fault");
             }
             finally
             {
@@ -456,39 +456,39 @@ namespace SFSearch.Engine
 
         // ---------------------------------------------------------------- leveled, dialogue, sources
         public const string LeveledHelp = """
-            leveled2 <list> [--in <plugin>] [--depth N] [--detail] [--max-chars N] [--cursor C] [--json]
+            leveled <list> [--in <plugin>] [--depth N] [--detail] [--max-chars N] [--cursor C] [--json]
               What a leveled list can give: every entry with its level, count, chance of nothing and conditions, and the
               lists under it. Each list is read from the version the game uses; with --in, from that plugin.
               <list> is a FormKey (0032EE:Starfield.esm) or an EditorID. --depth: how many lists deep (default 8).
               Exit code: 0 answered; 2 an error (one line, Error: ... Fix: ...).
             """;
         static readonly string[] LeveledKnown = { "list", "in", "depth" };
-        static readonly VerbSpec LeveledSpec = Spec("leveled2", new[] { "list" }, new[] { "in", "depth" }, Array.Empty<string>(), new() { ["plugin"] = "in" });
+        static readonly VerbSpec LeveledSpec = Spec("leveled", new[] { "list" }, new[] { "in", "depth" }, Array.Empty<string>(), new() { ["plugin"] = "in" });
 
         public static void LeveledVerb(List<string> args) => RunVerb(args, LeveledHelp, LeveledSpec, (a, answer) =>
         {
-            if (a.Text("list") is not { } list) { answer.Fail("leveled2 needs a leveled list", "give its FormKey or EditorID", 2); return; }
+            if (a.Text("list") is not { } list) { answer.Fail("leveled needs a leveled list", "give its FormKey or EditorID", 2); return; }
             Report(answer, a, "leveled", LeveledKnown.Concat(Common), s => new LeveledReport(s).Leveled(list, new LeveledOptions { In = a.Text("in"), Depth = a.Int("depth") is > 0 and var d ? d : 8 }));
         });
 
         public const string DialogueHelp = """
-            dialogue2 <quest or topic> [--in <plugin>] [--language <language>] [--detail] [--max-chars N] [--cursor C] [--json]
+            dialogue <quest or topic> [--in <plugin>] [--language <language>] [--detail] [--max-chars N] [--cursor C] [--json]
               What a quest's (or one topic's) characters say: topics and lines with the speaker, the text, the conditions,
               the scene a line starts and the quest stage it sets. Each line is read from the version the game uses; with
               --in, only that plugin's topics and lines. <quest or topic> is a FormKey or an EditorID.
               Exit code: 0 answered; 2 an error (one line, Error: ... Fix: ...).
             """;
         static readonly string[] DialogueKnown = { "quest", "in" };
-        static readonly VerbSpec DialogueSpec = Spec("dialogue2", new[] { "quest" }, new[] { "in" }, Array.Empty<string>(), new() { ["plugin"] = "in", ["topic"] = "quest" });
+        static readonly VerbSpec DialogueSpec = Spec("dialogue", new[] { "quest" }, new[] { "in" }, Array.Empty<string>(), new() { ["plugin"] = "in", ["topic"] = "quest" });
 
         public static void DialogueVerb(List<string> args) => RunVerb(args, DialogueHelp, DialogueSpec, (a, answer) =>
         {
-            if (a.Text("quest") is not { } quest) { answer.Fail("dialogue2 needs a quest or a topic", "give its FormKey or EditorID", 2); return; }
+            if (a.Text("quest") is not { } quest) { answer.Fail("dialogue needs a quest or a topic", "give its FormKey or EditorID", 2); return; }
             Report(answer, a, "dialogue", DialogueKnown.Concat(Common), s => new DialogueReport(s).Dialogue(quest, new DialogueOptions { In = a.Text("in"), Language = a.Text("language") }));
         });
 
         public const string SourcesHelp = """
-            sources2 <plugin> [--types WEAP,ARMO] [--item <record>] [--with <plugin,...>] [--only] [--depth N] [--scan]
+            sources <plugin> [--types WEAP,ARMO] [--item <record>] [--with <plugin,...>] [--only] [--depth N] [--scan]
                      [--allow-heavy | --allow-heavy=save-index] [--detail] [--max-chars N] [--cursor C] [--json]
               How the player gets each item a plugin adds: a recipe, a quest, a vendor, a container, a placed copy, an NPC,
               through leveled lists, form lists and outfits. Each item says whether any path ends at something the player
@@ -507,11 +507,11 @@ namespace SFSearch.Engine
               Exit code: 0 answered; 2 an error (one line, Error: ... Fix: ...).
             """;
         static readonly string[] SourcesKnown = { "plugin", "types", "item", "with", "only", "depth", "scan" };
-        static readonly VerbSpec SourcesSpec = Spec("sources2", new[] { "plugin" }, new[] { "types", "item", "with", "depth" }, new[] { "only", "scan" }, new() { ["sig"] = "types" });
+        static readonly VerbSpec SourcesSpec = Spec("sources", new[] { "plugin" }, new[] { "types", "item", "with", "depth" }, new[] { "only", "scan" }, new() { ["sig"] = "types" });
 
         public static void SourcesVerb(List<string> args) => RunVerb(args, SourcesHelp, SourcesSpec, (a, answer) =>
         {
-            if (a.Text("plugin") is not { } plugin) { answer.Fail("sources2 needs a plugin", "give a plugin's file name in Data, or the path of a plugin file", 2); return; }
+            if (a.Text("plugin") is not { } plugin) { answer.Fail("sources needs a plugin", "give a plugin's file name in Data, or the path of a plugin file", 2); return; }
             bool scan = a.Flag("scan");
             LinkIndexBackLinks? links = null;
             Report(answer, a, "sources", SourcesKnown.Concat(Common), s => new SourcesReport(s).Sources(plugin, new SourcesOptions
@@ -531,7 +531,7 @@ namespace SFSearch.Engine
 
         // ---------------------------------------------------------------- archive, assets, materials, scripts, changes
         public const string ArchiveHelp = """
-            archive2 <plugin | file.ba2 | all> [list [<pattern>] | find <text> | show <path> | extract <pattern> --to <folder>
+            archive <plugin | file.ba2 | all> [list [<pattern>] | find <text> | show <path> | extract <pattern> --to <folder>
                      | grep <text> [--regex] [--ext mat,nif] [--folder materials] [--count] [--allow-heavy]
                      | encoding [--ext strings,txt] [--folder strings] [--count] [--allow-heavy]]
                      [--beside] [--detail] [--all] [--max-chars N] [--cursor C] [--json]
@@ -539,7 +539,7 @@ namespace SFSearch.Engine
               (nothing)  a summary per archive: files, size, kinds of file, files that also exist loose in Data
               list       the files whose path fits a pattern. A pattern with * or ? must fit the whole path (*.mat, meshes\*);
                          any other text is looked for anywhere in the path
-              find       the same over every archive in Data: archive2 all find <text>
+              find       the same over every archive in Data: archive all find <text>
               show       one file's content as text (.mat, .psc, .json, ...)
               extract    copies the files that fit into a folder (--to), never into the game's folders
               grep       which files hold a text: the contents of the archives' files, and of the loose files in Data
@@ -570,11 +570,11 @@ namespace SFSearch.Engine
               Exit code: 0 answered; 2 an error (one line, Error: ... Fix: ...); 7 not run (heavy, not allowed).
             """;
         static readonly string[] ArchiveKnown = { "target", "action", "pattern", "to", "beside", "list", "find", "show", "extract", "grep", "regex", "ext", "folder", "allow_heavy", "count", "all" };
-        static readonly VerbSpec ArchiveSpec = Spec("archive2", new[] { "target", "action", "pattern" }, new[] { "to", "list", "find", "show", "extract", "grep", "ext", "folder" }, new[] { "beside", "regex", "allow_heavy", "count", "all" });
+        static readonly VerbSpec ArchiveSpec = Spec("archive", new[] { "target", "action", "pattern" }, new[] { "to", "list", "find", "show", "extract", "grep", "ext", "folder" }, new[] { "beside", "regex", "allow_heavy", "count", "all" });
 
         public static void ArchiveVerb(List<string> args) => RunVerb(args, ArchiveHelp, ArchiveSpec, (a, answer) =>
         {
-            if (a.Text("target") is not { } target) { answer.Fail("archive2 needs a plugin, an archive or \"all\"", "give a plugin's name, a .ba2 file, or all", 2); return; }
+            if (a.Text("target") is not { } target) { answer.Fail("archive needs a plugin, an archive or \"all\"", "give a plugin's name, a .ba2 file, or all", 2); return; }
             string action = (a.Text("action") ?? "").ToLowerInvariant();
             string? pattern = a.Text("pattern");
             // The runner's spelling works too: --list <pattern>, --find <text>, --show <path>, --extract <pattern>
@@ -582,13 +582,13 @@ namespace SFSearch.Engine
                 if (a.Text(opt) is { } v) { action = opt; pattern = v; }
             bool beside = a.Flag("beside");
             if (action.Length > 0 && action is not ("list" or "find" or "show" or "extract" or "grep" or "encoding" or "summary"))
-            { answer.Fail($"archive2 has no action '{action}'", "after the target comes nothing (a summary), list [<pattern>], find <text>, show <path>, extract <pattern> --to <folder>, grep <text>, or encoding", 2); return; }
-            if (action is "find" or "show" or "extract" or "grep" && string.IsNullOrEmpty(pattern)) { answer.Fail($"archive2 {action} needs {(action == "show" ? "a file's path" : action == "grep" ? "a text to look for in the files" : "a text or a pattern")}", $"archive2 {target} {action} <{(action == "show" ? "path" : action == "grep" ? "text" : "pattern")}>", 2); return; }
-            if (action == "encoding" && !string.IsNullOrEmpty(pattern)) { answer.Fail("archive2 encoding takes no text", $"name the files with --ext and --folder: archive2 {target} encoding --ext strings", 2); return; }
-            if (action == "extract" && a.Text("to") == null) { answer.Fail("archive2 extract needs a folder to copy into", "add --to <folder>: any folder outside the game's folders", 2); return; }
-            if (action != "grep" && a.Flag("regex")) { answer.Fail("--regex belongs to archive2 grep", $"archive2 {target} grep <text> --regex; or leave it out", 2); return; }
+            { answer.Fail($"archive has no action '{action}'", "after the target comes nothing (a summary), list [<pattern>], find <text>, show <path>, extract <pattern> --to <folder>, grep <text>, or encoding", 2); return; }
+            if (action is "find" or "show" or "extract" or "grep" && string.IsNullOrEmpty(pattern)) { answer.Fail($"archive {action} needs {(action == "show" ? "a file's path" : action == "grep" ? "a text to look for in the files" : "a text or a pattern")}", $"archive {target} {action} <{(action == "show" ? "path" : action == "grep" ? "text" : "pattern")}>", 2); return; }
+            if (action == "encoding" && !string.IsNullOrEmpty(pattern)) { answer.Fail("archive encoding takes no text", $"name the files with --ext and --folder: archive {target} encoding --ext strings", 2); return; }
+            if (action == "extract" && a.Text("to") == null) { answer.Fail("archive extract needs a folder to copy into", "add --to <folder>: any folder outside the game's folders", 2); return; }
+            if (action != "grep" && a.Flag("regex")) { answer.Fail("--regex belongs to archive grep", $"archive {target} grep <text> --regex; or leave it out", 2); return; }
             if (action is not ("grep" or "encoding") && (a.Text("ext") != null || a.Text("folder") != null || a.Flag("count")))
-            { answer.Fail("--ext, --folder and --count belong to archive2 grep and encoding", $"archive2 {target} grep <text> --ext mat; or leave them out", 2); return; }
+            { answer.Fail("--ext, --folder and --count belong to archive grep and encoding", $"archive {target} grep <text> --ext mat; or leave them out", 2); return; }
             if (action == "encoding")
             {
                 Report(answer, a, "archive", ArchiveKnown.Concat(Common), (s, start, maxChars) =>
@@ -636,17 +636,17 @@ namespace SFSearch.Engine
         });
 
         public const string AssetsHelp = """
-            assets2 <plugin> [--world] [--beside] [--detail] [--max-chars N] [--cursor C] [--json]
+            assets <plugin> [--world] [--beside] [--detail] [--max-chars N] [--cursor C] [--json]
               Every file path on a plugin's records (meshes, materials, textures, sounds, ...), held against the loose files
-              and the archives in Data: what is missing. The same report is check2 <plugin> --what assets.
+              and the archives in Data: what is missing. The same report is check <plugin> --what assets.
               --world   include world data's records     --beside  for a plugin file outside Data: the archives beside it
               Exit code: 0 answered (missing files are in the answer, not in the exit code); 2 an error (one line, Error: ... Fix: ...).
             """;
-        static readonly VerbSpec AssetsSpec = Spec("assets2", new[] { "plugin" }, Array.Empty<string>(), new[] { "world", "beside" });
+        static readonly VerbSpec AssetsSpec = Spec("assets", new[] { "plugin" }, Array.Empty<string>(), new[] { "world", "beside" });
 
         public static void AssetsVerb(List<string> args) => RunVerb(args, AssetsHelp, AssetsSpec, (a, answer) =>
         {
-            if (a.Text("plugin") is not { } plugin) { answer.Fail("assets2 needs a plugin", "give a plugin's file name in Data, or the path of a plugin file", 2); return; }
+            if (a.Text("plugin") is not { } plugin) { answer.Fail("assets needs a plugin", "give a plugin's file name in Data, or the path of a plugin file", 2); return; }
             // In a new process: what the report needs first is made on other cores while Mutagen starts (GAPS S30)
             if (!SessionServer.Active)
             {
@@ -658,14 +658,14 @@ namespace SFSearch.Engine
         });
 
         public const string MaterialsHelp = """
-            materials2 <plugin> [--beside] [--detail] [--max-chars N] [--cursor C] [--json]
+            materials <plugin> [--beside] [--detail] [--max-chars N] [--cursor C] [--json]
               The materials a plugin's meshes (the .nif files in its own archives) and records name, and those materials'
               textures: what is missing. A material that is no .mat file is looked up in the compiled material databases
               (materialsbeta.cdb: the game's, the plugin's, other mods'); one in none of them is missing. A compiled
               material's textures are read from its database (read whole once per process) and checked too. The databases
               that count are the game's own and any .cdb in a plugin's " - Main" archives.
-              The same report is check2 <plugin> --what materials.
-            materials2 --material <path.mat> [<plugin>] [--all-paths]      materials2 --texture <path or text> [<plugin>] [--all-paths]
+              The same report is check <plugin> --what materials.
+            materials --material <path.mat> [<plugin>] [--all-paths]      materials --texture <path or text> [<plugin>] [--all-paths]
               --material  one material by its path: what holds it (a .mat file, loose or in an archive; each compiled
                           database, and whether the game reads it), and what it is made of, as a tree: its layers, each
                           layer's material and texture set with every texture (found or missing), its blenders, UV
@@ -685,22 +685,22 @@ namespace SFSearch.Engine
               With a plugin, files are looked for in its archives first.
               Exit code: 0 answered (missing files are in the answer, not in the exit code); 2 an error (one line, Error: ... Fix: ...).
             """;
-        static readonly VerbSpec MaterialsSpec = Spec("materials2", new[] { "plugin" }, new[] { "material", "texture" }, new[] { "beside", "all_paths" });
+        static readonly VerbSpec MaterialsSpec = Spec("materials", new[] { "plugin" }, new[] { "material", "texture" }, new[] { "beside", "all_paths" });
 
         public static void MaterialsVerb(List<string> args) => RunVerb(args, MaterialsHelp, MaterialsSpec, (a, answer) =>
         {
             string? plugin = a.Text("plugin");
             var known = new[] { "plugin", "material", "texture", "beside", "all_paths" }.Concat(Common);
             string? material = a.Text("material"), texture = a.Text("texture");
-            if (material != null && texture != null) { answer.Fail("materials2 takes --material or --texture, not both", "ask about one material, or about the materials that use one texture", 2); return; }
+            if (material != null && texture != null) { answer.Fail("materials takes --material or --texture, not both", "ask about one material, or about the materials that use one texture", 2); return; }
             if (material != null) { Report(answer, a, "materials", known, s => new MaterialsView(s) { AllPaths = a.Flag("all_paths") }.Material(material, plugin, a.Flag("beside"))); return; }
             if (texture != null) { Report(answer, a, "materials", known, s => new MaterialsView(s) { AllPaths = a.Flag("all_paths") }.Texture(texture, plugin, a.Flag("beside"))); return; }
-            if (plugin == null) { answer.Fail("materials2 needs a plugin", "give a plugin's file name in Data, or the path of a plugin file; or --material <path> for one material, --texture <path> for the materials that use a texture", 2); return; }
+            if (plugin == null) { answer.Fail("materials needs a plugin", "give a plugin's file name in Data, or the path of a plugin file; or --material <path> for one material, --texture <path> for the materials that use a texture", 2); return; }
             Report(answer, a, "materials", new[] { "plugin", "beside" }.Concat(Common), s => new MaterialsReport(s).Materials(plugin, new MaterialsOptions { Beside = a.Flag("beside") }));
         });
 
         public const string ScriptsHelp = """
-            scripts2 <plugin[,plugin]> [--find <text>] [--show <script>] [--calls] [--no-records] [--world | --no-world] [--beside]
+            scripts <plugin[,plugin]> [--find <text>] [--show <script>] [--calls] [--no-records] [--world | --no-world] [--beside]
                      [--detail] [--max-chars N] [--cursor C] [--json]
               A plugin's Papyrus scripts as source: each attached by which records, or attached to nothing; the scripts
               its records attach that are missing, and those its scripts use (a parent, a library they call, a type
@@ -717,11 +717,11 @@ namespace SFSearch.Engine
               --no-records  don't look for the records that carry each script
               Exit code: 0 answered; 2 an error (one line, Error: ... Fix: ...).
             """;
-        static readonly VerbSpec ScriptsSpec = Spec("scripts2", new[] { "plugins" }, new[] { "find", "show" }, new[] { "calls", "no_records", "world", "no_world", "beside" }, new() { ["plugin"] = "plugins" });
+        static readonly VerbSpec ScriptsSpec = Spec("scripts", new[] { "plugins" }, new[] { "find", "show" }, new[] { "calls", "no_records", "world", "no_world", "beside" }, new() { ["plugin"] = "plugins" });
 
         public static void ScriptsVerb(List<string> args) => RunVerb(args, ScriptsHelp, ScriptsSpec, (a, answer) =>
         {
-            if (a.Text("plugins") is not { } plugins) { answer.Fail("scripts2 needs a plugin", "give one or more plugin names, with commas between them, or a set such as @official", 2); return; }
+            if (a.Text("plugins") is not { } plugins) { answer.Fail("scripts needs a plugin", "give one or more plugin names, with commas between them, or a set such as @official", 2); return; }
             Report(answer, a, "scripts", new[] { "plugins", "find", "show", "calls", "no_records", "world", "no_world", "beside" }.Concat(Common), s => new ScriptsReport(s).Scripts(plugins, new ScriptsOptions
             {
                 Find = a.Text("find"), Show = a.Text("show"), Calls = a.Flag("calls"), Carriers = !a.Flag("no_records"), World = a.Flag("world") ? true : a.Flag("no_world") ? false : null, Beside = a.Flag("beside"),
@@ -770,7 +770,7 @@ namespace SFSearch.Engine
               --conditions  the condition census: every condition (CTDA) of every record that can hold one (or of --type),
                         counted by its function (index and name): conditions, records, plugins, record types, samples.
                         --function 961 (or a name) gives that function alone: its plugins, record types and samples.
-                        The rows themselves, one per condition, are SQL's Conditions view (query2).
+                        The rows themselves, one per condition, are SQL's Conditions view (query).
 
               --subrecords  which record types hold these subrecords, from the files' bytes (default --in @official): for
                         each, the records that hold it (of the type's records), how many times, the plugins, a sample;
@@ -907,7 +907,7 @@ namespace SFSearch.Engine
         }
 
         public const string ChangesHelp = """
-            changes2 [<plugin>] [--since 2026-11-01] [--all] [--detail] [--max-chars N] [--cursor C] [--json]
+            changes [<plugin>] [--since 2026-11-01] [--all] [--detail] [--max-chars N] [--cursor C] [--json]
               What changed in Data since last time: plugins added, removed, back and updated, and the patches that are at
               risk because a master of theirs changed. With a plugin: its history, and what its last update added and removed.
               The history is a small log under kept\history in the SFSearch home. It grows by looks: this call, and the
@@ -916,14 +916,14 @@ namespace SFSearch.Engine
               says which look it compares with; a change is dated by the look that first saw it, "now" by this call.
               The first look begins the history and reports nothing.
               --since   changes from this day on (default: the last 30 days)     --all   every change in the log
-              The same report is loadorder2 changes.
+              The same report is loadorder changes.
               Exit code: 0 answered; 2 an error (one line, Error: ... Fix: ...).
             """;
-        static readonly VerbSpec ChangesSpec = Spec("changes2", new[] { "plugin" }, new[] { "since" }, new[] { "all" });
+        static readonly VerbSpec ChangesSpec = Spec("changes", new[] { "plugin" }, new[] { "since" }, new[] { "all" });
 
         public static void ChangesVerb(List<string> args) => RunVerb(args, ChangesHelp, ChangesSpec, Changes);
 
-        /// <summary>The changes report: changes2, and loadorder's view "changes".</summary>
+        /// <summary>The changes report: changes, and loadorder's view "changes".</summary>
         public static void Changes(ToolArgs a, EngineAnswer answer)
         {
             DateTime? since = null;
@@ -935,7 +935,7 @@ namespace SFSearch.Engine
             }
             Report(answer, a, "changes", new[] { "plugin", "since", "all" }.Concat(Common), s => new ChangesReport(s).Changes(new ChangesOptions { Plugin = a.Text("plugin"), Since = since, All = a.Flag("all") }));
             // What is wrong now (missing masters, load order, overrides of another type) is in the problems view
-            if (!answer.Failed) answer.Note("Every problem the header index sees in Data now (a missing master, a master that loads late, overrides of a different type than their base) is in the problems view: sfs_loadorder view \"problems\" (command line: loadorder2 problems).");
+            if (!answer.Failed) answer.Note("Every problem the header index sees in Data now (a missing master, a master that loads late, overrides of a different type than their base) is in the problems view: sfs_loadorder view \"problems\" (command line: loadorder problems).");
         }
     }
 

@@ -129,7 +129,7 @@ public sealed class PluginVsMastersAnswer : CompareAnswer
         // What was read, said plainly: world data is in, and what wasn't compared is named (GAPS S51)
         int world = WorldOverrides.Values.Sum();
         if (world > 0)
-            body.Head.Add($"World data included: {N(world)} of the {N(Overrides.Count)} overrides are world records ({string.Join(", ", WorldOverrides.OrderByDescending(k => k.Value).Take(6).Select(k => $"{k.Key} {N(k.Value)}"))}{(WorldOverrides.Count > 6 ? ", …" : "")}). compare always reads them; check2 leaves them out unless --world.");
+            body.Head.Add($"World data included: {N(world)} of the {N(Overrides.Count)} overrides are world records ({string.Join(", ", WorldOverrides.OrderByDescending(k => k.Value).Take(6).Select(k => $"{k.Key} {N(k.Value)}"))}{(WorldOverrides.Count > 6 ? ", …" : "")}). compare always reads them; check leaves them out unless --world.");
         if (unread > 0)
             body.Head.Add($"Left out: {Plural(unread, "override")} couldn't be compared (listed under \"Couldn't be read\" with the reason; a heavy record is read when asked for by itself with allow_heavy).");
         if (LikeXEdit) body.Head.Add(HeaderNumbers.XEditExplanation);

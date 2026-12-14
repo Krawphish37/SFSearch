@@ -30,7 +30,7 @@ public static class MutagenStart
 
     /// <summary>
     /// Starts <see cref="Run"/> on another thread and returns at once, for a command that may need Mutagen only late
-    /// or not at all: assets2 reads most records from their bytes (GAPS S30), and the header index asks Mutagen only
+    /// or not at all: assets reads most records from their bytes (GAPS S30), and the header index asks Mutagen only
     /// about a plugin that repeats a FormKey. The start-up then runs beside the work that needs no Mutagen. Mutagen's
     /// own code that needs it (Warmup.Init, which holds a lock) waits for it to finish.
     /// </summary>

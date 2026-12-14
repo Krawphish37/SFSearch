@@ -16,7 +16,7 @@ namespace SFSearch.ServiceTest;
 /// only; no test hook. Checks:
 ///   1. not made by itself: indexes says "not asked for", refs reads world data by its bytes;
 ///   2. indexes build world makes it (one file, the plugin asked for kept in wanted.txt), and indexes shows it;
-///   3. refs answers from it, with the same rows as the byte search; query2's Links WHERE ToKey gets the world rows;
+///   3. refs answers from it, with the same rows as the byte search; query's Links WHERE ToKey gets the world rows;
 ///   4. kept across a restart (the same file, not made again);
 ///   5. a changed plugin gets a new file at the next start (the old one deleted), and refs sees the change;
 ///   6. indexes drop world deletes it and forgets the choice: refs reads the bytes again, a restart doesn't make it.
@@ -51,7 +51,7 @@ public static partial class T
             Check("worldindex: not made by itself: indexes says the world link index isn't asked for, and no file is made",
                 show.Code == 0 && Regex.IsMatch(show.Out, @"\| world \| [^|]+ \| 0 of 1 plugins with world data \(not asked for\)") && show.Out.Contains("World link index: not asked for.") && Files(world, "*.wlinks").Count == 0,
                 $"{Line(show.Out, "| world |")}; {Files(world, "*.wlinks").Count} file(s)");
-            var bytes = await Call(Cmd("refs2", key, "--world", "--limit", "100"));
+            var bytes = await Call(Cmd("refs", key, "--world", "--limit", "100"));
             var bytesRows = Rows(bytes.Out);
             Check("worldindex: refs without it reads world data by its bytes (30 placed objects)",
                 bytes.Code == 0 && bytes.Out.Contains("30 records point at j32_stat") && bytes.Out.Contains("by its bytes") && bytesRows.Count == 30,
@@ -67,14 +67,14 @@ public static partial class T
             Check("worldindex: indexes shows it: 1 of 1 plugins with world data, asked for",
                 show.Code == 0 && Regex.IsMatch(show.Out, @"\| world \| [\d.,]+ (bytes|KB|MB) \| 1 of 1 plugins with world data \(asked for: all\)"), Line(show.Out, "| world |"));
 
-            // 3. refs and query2 answer from it
-            var fromIndex = await Call(Cmd("refs2", key, "--limit", "100"));
+            // 3. refs and query answer from it
+            var fromIndex = await Call(Cmd("refs", key, "--limit", "100"));
             var indexRows = Rows(fromIndex.Out);
             Check("worldindex: refs answers from it by default, with the same rows as the byte search",
                 fromIndex.Code == 0 && fromIndex.Out.Contains("30 records point at j32_stat") && fromIndex.Out.Contains("from the world link index of 1 plugin") && !fromIndex.Out.Contains("by its bytes") && indexRows.SequenceEqual(bytesRows),
                 $"{Line(fromIndex.Out, "point at")}; {Line(fromIndex.Out, "Searched:")}; rows the same: {indexRows.SequenceEqual(bytesRows)}");
-            var q = await Call(Cmd("query2", $"SELECT FromKey, FromType, Field FROM Links WHERE ToKey = '{key}';", "--rows", "100"));
-            Check("worldindex: query2's Links WHERE ToKey gets the world rows from it",
+            var q = await Call(Cmd("query", $"SELECT FromKey, FromType, Field FROM Links WHERE ToKey = '{key}';", "--rows", "100"));
+            Check("worldindex: query's Links WHERE ToKey gets the world rows from it",
                 q.Code == 0 && Regex.Matches(q.Out, @"\| PlacedObject \| Base \|").Count == 30 && q.Out.Contains("came from the world link index of 1 plugin"),
                 $"{Regex.Matches(q.Out, @"\| PlacedObject \| Base \|").Count} PlacedObject rows; {Line(q.Out, "world link index")}");
 
@@ -82,7 +82,7 @@ public static partial class T
             await RunWith(env, "Service", "stop");
             (ok, _, log) = await StartAndSettle(env);
             var files1 = Files(world, "*.wlinks");
-            var again = await Call(Cmd("refs2", key, "--limit", "100"));
+            var again = await Call(Cmd("refs", key, "--limit", "100"));
             Check("worldindex: kept across a restart: the same file, and refs answers from it",
                 ok && Same(files0, files1) && again.Out.Contains("from the world link index of 1 plugin") && Rows(again.Out).SequenceEqual(bytesRows),
                 $"the same file: {Same(files0, files1)}; {Line(again.Out, "Searched:")}");
@@ -92,7 +92,7 @@ public static partial class T
             WriteWorld(data, stat, placed: 31);
             (ok, _, log) = await StartAndSettle(env);
             var files2 = Files(world, "*.wlinks");
-            var changed = await Call(Cmd("refs2", key, "--limit", "100"));
+            var changed = await Call(Cmd("refs", key, "--limit", "100"));
             Check("worldindex: a changed plugin gets a new world link file at the next start, and the old one is deleted",
                 ok && files2.Count == 1 && !files2.Keys.Intersect(files0.Keys, StringComparer.OrdinalIgnoreCase).Any() && Regex.IsMatch(log, @"world link index: 1 of 1 plugins[^\n]*This build: 1 plugin\(s\)") && log.Contains("1 world link file(s)"),
                 $"{files2.Count} file(s), new name: {!files2.Keys.Intersect(files0.Keys, StringComparer.OrdinalIgnoreCase).Any()}; {Grab(log, @"world link index: [^\n]*")}; {Grab(log, @"Removed as no plugin uses them[^.]*")}");
@@ -101,7 +101,7 @@ public static partial class T
 
             // 6. Dropped and forgotten
             var drop = await Call(Cmd("indexes", "drop", "world"));
-            var afterDrop = await Call(Cmd("refs2", key, "--world", "--limit", "100"));
+            var afterDrop = await Call(Cmd("refs", key, "--world", "--limit", "100"));
             Check("worldindex: indexes drop world deletes it and forgets the choice; refs reads the bytes again",
                 drop.Code == 0 && drop.Out.Contains("world link index") && Files(world, "*.wlinks").Count == 0 && !File.Exists(wanted) && afterDrop.Out.Contains("31 records point at j32_stat") && afterDrop.Out.Contains("by its bytes"),
                 $"{Line(drop.Out, "Deleted")}; {Files(world, "*.wlinks").Count} file(s); wanted.txt {(File.Exists(wanted) ? "still there" : "gone")}; {Line(afterDrop.Out, "Searched:")}");

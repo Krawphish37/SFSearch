@@ -594,7 +594,7 @@ static class ScriptsTests
     }
 
     /// <summary>
-    /// GAPS S57: scripts2 --calls on a plugin that ships a copy of a game script reads the game's side faster by reading
+    /// GAPS S57: scripts --calls on a plugin that ships a copy of a game script reads the game's side faster by reading
     /// less. (1) A compiled script is read for its code only when its string table names the function looked for: the
     /// table check (PexFile.StringTableHolds) is held against the whole read on every compiled script of Starfield -
     /// Misc.ba2, for its own name, names it calls and a name no script has. (2) Aurie_TheGangsAllHere.esm --calls, each

@@ -1,5 +1,5 @@
 // Text found by its characters (GAPS S19): every text field of a plugin's records read from the file's bytes, and
-// the texts of its strings files, held against a pattern. find --text uses Search; check2's "stored-text" rule uses
+// the texts of its strings files, held against a pattern. find --text uses Search; check's "stored-text" rule uses
 // Walk with Readings. No Mutagen overlay, no JSON: the header index says where each record sits.
 //  - Which subrecords are text: the schema's String fields that fill a whole subrecord (Name FULL, a book's DESC, a
 //    response's NAM1, a quest objective's NNAM, ...), per record type. A subrecord that the schema also gives a field
@@ -7,7 +7,7 @@
 //    modification's properties) is offered when its bytes could hold the text asked for, and told by reading the record
 //    through Mutagen's reader (GAPS S32: notes\fix-s32-shared-text.md, notes\fix-j10-texts.md).
 //  - Plain text fields (never translated: EditorIDs, scripts' strings, a quest's summary) are searched with plain only;
-//    check2 reads them always.
+//    check reads them always.
 //  - Text stored in the plugin is read with Mutagen's own encoding (RecordNames.EncodingOf), so the text found is the
 //    text record and SQL give.
 //  - Text in strings files (a localized plugin's translated fields) is listed by Mutagen's own strings folder lookup
@@ -522,7 +522,7 @@ public static class RecordTexts
 
     static readonly Regex OutsideAscii = new(@"[^\x00-\x7F]", RegexOptions.CultureInvariant);
 
-    /// <summary>check2's test for a subrecord read through Mutagen (<see cref="Place.ByMutagen"/>): one of the runs that
+    /// <summary>check's test for a subrecord read through Mutagen (<see cref="Place.ByMutagen"/>): one of the runs that
     /// could be a plain text (<see cref="CouldHold"/>) holds a character outside ASCII.</summary>
     public static bool CouldHoldOutsideAscii(Place place, ReadOnlySpan<byte> data) =>
         data.IndexOfAnyInRange((byte)0x80, (byte)0xFF) >= 0 && CouldHold(place, data, RecordNames.EncodingOf(false, Language.English), OutsideAscii);

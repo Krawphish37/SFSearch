@@ -409,7 +409,7 @@ static class RealTests
             Check(row != null && row.Diff != null && row.Class is OverrideClass.Changed or OverrideClass.Itm, $"rabbits_real_lights_starfield.esm: the world record {fk} isn't compared ({row?.Class.ToString() ?? "not listed"})");
         }
         string text = rabbits.ToText(new TextOptions { MaxChars = 4000 });
-        Check(text.Contains($"World data included: {world:N0} of the {rabbits.Overrides.Count:N0} overrides are world records (", StringComparison.Ordinal) && text.Contains("check2 leaves them out unless --world", StringComparison.Ordinal), $"no line says world data is included:\n{text}");
+        Check(text.Contains($"World data included: {world:N0} of the {rabbits.Overrides.Count:N0} overrides are world records (", StringComparison.Ordinal) && text.Contains("check leaves them out unless --world", StringComparison.Ordinal), $"no line says world data is included:\n{text}");
         Check(rabbits.ToJson()["worldOverrides"]?["CELL"] != null, "the JSON has no worldOverrides");
         var navi = c.PluginVsMasters("SFBGS006.esm");
         string naviText = navi.ToText(new TextOptions { MaxChars = 4000 });

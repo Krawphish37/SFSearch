@@ -17,7 +17,7 @@ namespace SFSearch.Mcp;
 /// language, format) is said once, in the server's instructions, and has no description of its own; allow_heavy takes
 /// true, false or "save_index" (J33), which its few words say, as its schema has no one type.
 /// An argument left out is an empty text, 0 or false here: it isn't sent to the service. Each verb takes more
-/// options than its tool lists; the rest are reached through sfs_run (["refs2", "--help"]).
+/// options than its tool lists; the rest are reached through sfs_run (["refs", "--help"]).
 /// </summary>
 [McpServerToolType]
 public sealed class NewTools
@@ -129,7 +129,7 @@ public sealed class NewTools
     }
 
     [McpServerTool(Name = "sfs_refs", ReadOnly = true), Description(
-        "What points at a record (direction in, the default), what it points at (out), or both. Says what was searched. World data (cells, placed references) is searched when small or indexed; else the answer says it was left out, and what world true or \"save_index\" would cost. How the player gets an item: sfs_run sources2.")]
+        "What points at a record (direction in, the default), what it points at (out), or both. Says what was searched. World data (cells, placed references) is searched when small or indexed; else the answer says it was left out, and what world true or \"save_index\" would cost. How the player gets an item: sfs_run sources.")]
     public static Task<CallToolResult> sfs_refs(
         string record,
         [Description("out: whose version")] string plugin = "",
@@ -198,7 +198,7 @@ public sealed class NewTools
     }
 
     [McpServerTool(Name = "sfs_run"), Description(
-        "Other verbs: leveled2, dialogue2, sources2 <plugin> --item <item> (how the player gets it: vendor, quest, recipe, loot), archive2 <plugin|.ba2|all> [list|find|show|grep <text> [--count]|encoding], scripts2, assets2, materials2, changes2, indexes (what SFSearch keeps on disk, its size; drop it), profile <Type.Path> --in @official (a field across plugins; --conditions, --subrecords, --subrecords X,Y --order: the orders subrecords come in; --subrecords * --type T: what a type holds, sizes, links per field; --subrecords BFCB --values: a subrecord's distinct values; --subrecords * --lengths: subrecord lengths, which are empty; --formids: how FormIDs are stored, past the master list, FE/FD), add-ons. " +
+        "Other verbs: leveled, dialogue, sources <plugin> --item <item> (how the player gets it: vendor, quest, recipe, loot), archive <plugin|.ba2|all> [list|find|show|grep <text> [--count]|encoding], scripts, assets, materials, changes, indexes (what SFSearch keeps on disk, its size; drop it), profile <Type.Path> --in @official (a field across plugins; --conditions, --subrecords, --subrecords X,Y --order: the orders subrecords come in; --subrecords * --type T: what a type holds, sizes, links per field; --subrecords BFCB --values: a subrecord's distinct values; --subrecords * --lengths: subrecord lengths, which are empty; --formids: how FormIDs are stored, past the master list, FE/FD), add-ons. " +
         "[\"help\"] lists them; [\"<verb>\", \"--help\"] a verb's options.")]
     public static Task<CallToolResult> sfs_run(
         [Description("One item per word")] string[] args,

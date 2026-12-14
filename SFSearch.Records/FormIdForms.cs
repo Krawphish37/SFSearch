@@ -5,7 +5,7 @@
 //  - the Medium plugin form: FD + its place after its Medium masters + 4 hex digits (FD010866).
 // xEdit and Mutagen write the form the plugin's header gives (FE for Small, FD for Medium). A file edited by both kinds
 // of tool can hold both forms, even in one record (12 darkstarpatch_* files; Mutagen's C158/C163).
-// check2's "FormID forms" rules count the forms; the raw view says which one a record header uses and what it means.
+// check's "FormID forms" rules count the forms; the raw view says which one a record header uses and what it means.
 // The header's FormID is read from the file (4 bytes at 12); where a record's links to its own records sit, and in which
 // form, Mutagen says since fixes.16 (GetStoredFormIds, C203; GAPS Part 2 row 35). The rule itself is Mutagen's since
 // fixes.20 (C58 W8): which numbering a stored value is in (its FormID), whether it is the plugin's own record and at its

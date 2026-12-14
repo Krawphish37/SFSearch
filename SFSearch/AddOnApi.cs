@@ -212,7 +212,7 @@ namespace SFSearch.AddOns
         public static ReportSession Reports(Language language = Language.English) => EngineLibs.Reports(Engine(), language);
 
         /// <summary>
-        /// The files inside a plugin's own archives, read the way <c>archive2 &lt;plugin&gt; list</c> reads them (SFSearch.Reports'
+        /// The files inside a plugin's own archives, read the way <c>archive &lt;plugin&gt; list</c> reads them (SFSearch.Reports'
         /// archive reader, Mutagen's archive reader under it; nothing is stored). A plugin's own archives are the ones in Data
         /// named "&lt;plugin name&gt; - &lt;part&gt;.ba2", the names the game loads with it; a plugin named by a path outside Data
         /// gets the ones in Data named for it, or the ones beside the file with <paramref name="beside"/>. A .ba2 (a name in Data

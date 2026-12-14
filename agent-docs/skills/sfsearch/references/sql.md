@@ -2,10 +2,10 @@
 
 `sfs_query` runs SQL (SQLite) over plugin data that is read live. There is no database to build or keep: the record types a query names are read from the plugin files the first time, into scratch tables that live only while the service runs.
 
-Every answer below is real, cut with "…" where long. The examples are written as the command line's `query2`; `sfs_query` takes the same SQL in `sql` (over several lines, no `;` needed) and prints the same answer.
+Every answer below is real, cut with "…" where long. The examples are written as the command line's `query`; `sfs_query` takes the same SQL in `sql` (over several lines, no `;` needed) and prints the same answer.
 
 ```text
-> query2 kgcdoom.esm "SELECT EditorID, Name, AttackDamage FROM Weapon ORDER BY 1;"
+> query kgcdoom.esm "SELECT EditorID, Name, AttackDamage FROM Weapon ORDER BY 1;"
 | EditorID | Name | AttackDamage |
 |---|---|---|
 | kgcDoom_WEAP_CrucibleBlade | Crucible Blade | 37 |
@@ -36,7 +36,7 @@ Every answer below is real, cut with "…" where long. The examples are written 
 - **Enums are names, flags are a JSON list of names** (`["AutoCalcStats"]`); the flags' list view has one row per name.
 - **Each flags column also comes as its number,** `<Field>Raw`, right after it (`EntryTypes`, `EntryTypesRaw`): every bit that is set, named or not, as an integer of the enum's width (bit 31 is 2147483648). Test a bit by its number: `(EntryTypesRaw & 0x80000000) <> 0`, the same in every type. The record header's flags have theirs already (`MajorRecordFlagsRaw`, `Forms.Flags`); `Conditions` has `FlagsRaw`.
 ```text
-> query2 Starfield.esm "SELECT count(*) AS Markers, sum((EntryTypesRaw & 0x80000000) <> 0) AS EntryBit31, sum((ExitTypesRaw & 0x80000000) <> 0) AS ExitBit31 FROM Furniture_MarkerParameters;"
+> query Starfield.esm "SELECT count(*) AS Markers, sum((EntryTypesRaw & 0x80000000) <> 0) AS EntryBit31, sum((ExitTypesRaw & 0x80000000) <> 0) AS ExitBit31 FROM Furniture_MarkerParameters;"
 | Markers | EntryBit31 | ExitBit31 |
 |---|---|---|
 | 976 | 976 | 976 |
@@ -59,15 +59,15 @@ Every answer below is real, cut with "…" where long. The examples are written 
 | `winners` | For each record, the version the game uses: the last loaded plugin that holds it | The default when no plugin is named |
 | `versions` | Every copy in every loaded plugin. Every typed view also has `LoadOrder` and `IsWinner` | On request |
 
-`plugins` takes names in Data separated by commas, names with `*` (`sfta*.esm`), a set: `@official` (the game's own plugins and Bethesda's Creations, 33 here), `@loaded` (every plugin the load order enables), `@all` (every plugin in Data), `@winners` (the winners scope); or the full path of one plugin file elsewhere. A set's plugin that can't be read is left out, with a note, and `[source]` starts with how the set was named: `@official (33 plugins)`. `find --in`, `refs2 --in`, `saved run --plugins` (and `plugin=`), `scripts2`, `indexes --in` and `profile --in` take the same forms. A file outside Data is read with its masters from Data, and `[source]` shows its path.
+`plugins` takes names in Data separated by commas, names with `*` (`sfta*.esm`), a set: `@official` (the game's own plugins and Bethesda's Creations, 33 here), `@loaded` (every plugin the load order enables), `@all` (every plugin in Data), `@winners` (the winners scope); or the full path of one plugin file elsewhere. A set's plugin that can't be read is left out, with a note, and `[source]` starts with how the set was named: `@official (33 plugins)`. `find --in`, `refs --in`, `saved run --plugins` (and `plugin=`), `scripts`, `indexes --in` and `profile --in` take the same forms. A file outside Data is read with its masters from Data, and `[source]` shows its path.
 ```text
-> query2 kgcdoom.esm,atom74.esm "SELECT Plugin, count(*) AS Weapons FROM Weapon GROUP BY Plugin ORDER BY 1;"
+> query kgcdoom.esm,atom74.esm "SELECT Plugin, count(*) AS Weapons FROM Weapon GROUP BY Plugin ORDER BY 1;"
 | Plugin | Weapons |
 |---|---|
 | atom74.esm | 3 |
 | kgcdoom.esm | 2 |
 
-> query2 "SELECT count(*) AS N FROM Weapon;"
+> query "SELECT count(*) AS N FROM Weapon;"
 | N |
 |---|
 | 1579 |
@@ -75,13 +75,13 @@ Every answer below is real, cut with "…" where long. The examples are written 
 [source] Starfield.esm 1.36 GB, key d1c0e07a, strings 4b75842f; Constellation.esm 38 KB, key a7ae4650, strings 446208fc; … and 218 more plugins (811.8 MB); load order of 2026-11-10 06:48 (224 loaded plugins)
 [cost] 2.51 s; read Weapon (1,753) from 72 plugins in 2.43 s
 
-> query2 "SELECT EditorID, Plugin, LoadOrder, IsWinner FROM InstanceNamingRules WHERE FormKey = '2377CF:Starfield.esm' ORDER BY LoadOrder;" --scope versions
+> query "SELECT EditorID, Plugin, LoadOrder, IsWinner FROM InstanceNamingRules WHERE FormKey = '2377CF:Starfield.esm' ORDER BY LoadOrder;" --scope versions
 | EditorID | Plugin | LoadOrder | IsWinner |
 |---|---|---|---|
 | dn_CommonGun | Starfield.esm | 0 | 0 |
 | dn_CommonGun | SFBGS00D.esm | 10 | 1 |
 
-> query2 --plugins "C:\Modding\copies\atom74.esm" "SELECT EditorID, Name, IsOverride FROM Weapon ORDER BY 1;"
+> query --plugins "C:\Modding\copies\atom74.esm" "SELECT EditorID, Name, IsOverride FROM Weapon ORDER BY 1;"
 | EditorID | Name | IsOverride |
 |---|---|---|
 | ccAtom74 | Atom-74 | 0 |
@@ -93,7 +93,7 @@ Every answer below is real, cut with "…" where long. The examples are written 
 ## Defaults, languages and names
 - **A value the record leaves out reads as the field's default,** wherever the schema says the field is always there. Asking the raw JSON misses those records:
 ```text
-> query2 Starfield.esm "SELECT (SELECT count(*) FROM Weapon) AS Weapons, (SELECT count(*) FROM Weapon WHERE HasScope = 0) AS NoScopeByColumn, (SELECT count(*) FROM Weapon WHERE Json ->> '$.HasScope' = 0) AS NoScopeByJson;"
+> query Starfield.esm "SELECT (SELECT count(*) FROM Weapon) AS Weapons, (SELECT count(*) FROM Weapon WHERE HasScope = 0) AS NoScopeByColumn, (SELECT count(*) FROM Weapon WHERE Json ->> '$.HasScope' = 0) AS NoScopeByJson;"
 | Weapons | NoScopeByColumn | NoScopeByJson |
 |---|---|---|
 | 406 | 393 | 0 |
@@ -101,7 +101,7 @@ Every answer below is real, cut with "…" where long. The examples are written 
 - **The answer says when that happens:** when a JSON path the SQL reads ends in such a field, a `[notes]` line names it with its default (`CompareOperator (default EqualTo)`). A NULL there is the default, not "nothing there": write `coalesce(Json ->> '$.HasScope', 0)`, or read the column (`HasScope`) or the `Conditions` table, which give the default.
 - **Text columns give one language, found by its name:** English, or the `language` asked for (`German`, `de`, …). `text(value, 'de')` gives another language for one value.
 ```text
-> query2 kgcdoom.esm "SELECT EditorID, Name, text(Json -> '$.Name', 'de') AS German FROM Weapon ORDER BY 1;"
+> query kgcdoom.esm "SELECT EditorID, Name, text(Json -> '$.Name', 'de') AS German FROM Weapon ORDER BY 1;"
 | EditorID | Name | German |
 |---|---|---|
 | kgcDoom_WEAP_CrucibleBlade | Crucible Blade | Schmelztiegel-Klinge |
@@ -126,7 +126,7 @@ Every answer below is real, cut with "…" where long. The examples are written 
 
 They answer for any record in Data, in or out of the scope.
 ```text
-> query2 "SELECT edid('0476C4:Starfield.esm') AS edid, name('0476C4:Starfield.esm') AS name, type('0476C4:Starfield.esm') AS type, sig('0476C4:Starfield.esm') AS sig, formkey('Eon') AS formkey, winner('2377CF:Starfield.esm') AS winner, versions('2377CF:Starfield.esm') AS versions;"
+> query "SELECT edid('0476C4:Starfield.esm') AS edid, name('0476C4:Starfield.esm') AS name, type('0476C4:Starfield.esm') AS type, sig('0476C4:Starfield.esm') AS sig, formkey('Eon') AS formkey, winner('2377CF:Starfield.esm') AS winner, versions('2377CF:Starfield.esm') AS versions;"
 | edid | name | type | sig | formkey | winner | versions |
 |---|---|---|---|---|---|---|
 | Eon | Eon | Weapon | WEAP | 0476C4:Starfield.esm | SFBGS00D.esm | ["Starfield.esm","SFBGS00D.esm"] |
@@ -135,7 +135,7 @@ They answer for any record in Data, in or out of the scope.
 ## Lists: join the list view
 Every list of a record type is a view with one row per entry. Don't unpack `Json` with `json_each`: it runs once for every row, and a note tells you the list view to use.
 ```text
-> query2 Starfield.esm "SELECT w.EditorID, w.AttackDamage FROM Weapon w JOIN Weapon_Keywords k ON k.FormKey = w.FormKey WHERE w.AttackDamage > 20 AND edid(k.Value) = 'WeaponTypePistol' ORDER BY 2 DESC, 1;"
+> query Starfield.esm "SELECT w.EditorID, w.AttackDamage FROM Weapon w JOIN Weapon_Keywords k ON k.FormKey = w.FormKey WHERE w.AttackDamage > 20 AND edid(k.Value) = 'WeaponTypePistol' ORDER BY 2 DESC, 1;"
 | EditorID | AttackDamage |
 |---|---|
 | MagShot | 53 |
@@ -145,7 +145,7 @@ Every list of a record type is a view with one row per entry. Don't unpack `Json
 [source] Starfield.esm 1.36 GB, key d1c0e07a, strings 4b75842f
 [cost] 81 ms; read Weapon (406) from Starfield.esm in 31 ms
 
-> query2 kgcdoom.esm "SELECT count(*) AS N FROM Weapon_Keywords WHERE edid(Value) = 'kgcDoom_Tag_WeaponTypeDoom';"
+> query kgcdoom.esm "SELECT count(*) AS N FROM Weapon_Keywords WHERE edid(Value) = 'kgcDoom_Tag_WeaponTypeDoom';"
 | N |
 |---|
 | 2 |
@@ -168,13 +168,13 @@ A temporary table forgets that FormKeys compare without regard to case. Where a 
 
 ## All OMODs, every record, links
 ```text
-> query2 darkstar.esm "SELECT Type, count(*) AS N FROM ObjectModification GROUP BY Type ORDER BY 2 DESC;"
+> query darkstar.esm "SELECT Type, count(*) AS N FROM ObjectModification GROUP BY Type ORDER BY 2 DESC;"
 | Type | N |
 |---|---|
 | ArmorModification | 1668 |
 | WeaponModification | 1363 |
 
-> query2 kgcdoom.esm "SELECT Sig, Type, count(*) AS N FROM Forms GROUP BY Sig, Type ORDER BY 3 DESC;" --rows 3
+> query kgcdoom.esm "SELECT Sig, Type, count(*) AS N FROM Forms GROUP BY Sig, Type ORDER BY 3 DESC;" --rows 3
 | Sig | Type | N |
 |---|---|---|
 | REFR | PlacedObject | 14366 |
@@ -182,7 +182,7 @@ A temporary table forgets that FormKeys compare without regard to case. Where a 
 | NAVM | NavigationMesh | 103 |
 [more] 3 of 68 rows shown. Next: cursor "ed5b91-3".
 
-> query2 kgcdoom.esm "SELECT edid(FromKey) AS Record, FromType, Field, Path FROM Links WHERE ToKey = '0076BE:kgcdoom.esm' ORDER BY 1;"
+> query kgcdoom.esm "SELECT edid(FromKey) AS Record, FromType, Field, Path FROM Links WHERE ToKey = '0076BE:kgcdoom.esm' ORDER BY 1;"
 | Record | FromType | Field | Path |
 |---|---|---|---|
 | kgcDoom_MGEF_EnchShotgunCloak | MagicEffect | VirtualMachineAdapter.Scripts[*].Properties[*].Object | VirtualMachineAdapter.Scripts[0].Properties[2].Object |
@@ -192,7 +192,7 @@ A temporary table forgets that FormKeys compare without regard to case. Where a 
 [notes] Read first, because Links holds only the record types read: 10 types, PlacedNpc, Cell, MagicEffect, NavigationMeshInfoMap, NavigationMesh, Perk, PlacedObject, SurfaceBlock, Weapon, Worldspace (the types whose records link to 0076BE:kgcdoom.esm (link index), and those the index doesn't cover that can (schema)).
 ```
 ```text
-> query2 "SELECT Plugin, Size, NumRecords, MasterCount FROM Plugins ORDER BY MasterCount DESC, Plugin;" --rows 5
+> query "SELECT Plugin, Size, NumRecords, MasterCount FROM Plugins ORDER BY MasterCount DESC, Plugin;" --rows 5
 | Plugin | Size | NumRecords | MasterCount |
 |---|---|---|---|
 | PandaWorks AutoLoot - Watchtower.esm | Light | 5 | 10 |
@@ -202,7 +202,7 @@ A temporary table forgets that FormKeys compare without regard to case. Where a 
 | atbb_watchtower.esm | Light | 46 | 8 |
 [more] 5 of 370 rows shown. Next: cursor "f887c6-5".
 
-> query2 "SELECT p.Plugin FROM Plugins p, json_each(p.Masters) m WHERE m.value = 'darkstar.esm' ORDER BY 1;" --rows 5
+> query "SELECT p.Plugin FROM Plugins p, json_each(p.Masters) m WHERE m.value = 'darkstar.esm' ORDER BY 1;" --rows 5
 | Plugin |
 |---|
 | DarkStarTGO_Fixes.esm |
@@ -212,7 +212,7 @@ A temporary table forgets that FormKeys compare without regard to case. Where a 
 | darkstarpatch_astra19.esm |
 [more] 5 of 58 rows shown. Next: cursor "ec9f21-5".
 
-> query2 kgcdoom.esm "SELECT Function, FunctionName, count(*) AS N FROM Conditions GROUP BY 1, 2 ORDER BY 3 DESC, 1;" --rows 3
+> query kgcdoom.esm "SELECT Function, FunctionName, count(*) AS N FROM Conditions GROUP BY 1, 2 ORDER BY 3 DESC, 1;" --rows 3
 | Function | FunctionName | N |
 |---|---|---|
 | 874 | IsResearchComplete | 30 |
@@ -228,7 +228,7 @@ A temporary table forgets that FormKeys compare without regard to case. Where a 
 ## World data and heavy queries
 Every record type can be queried, placed objects, cells and dialogue included. A mod's world data is small:
 ```text
-> query2 kgcdoom.esm "SELECT edid(Base) AS Base, count(*) AS Placed FROM PlacedObject GROUP BY Base ORDER BY 2 DESC, 1;" --rows 3
+> query kgcdoom.esm "SELECT edid(Base) AS Base, count(*) AS Placed FROM PlacedObject GROUP BY Base ORDER BY 2 DESC, 1;" --rows 3
 | Base | Placed |
 |---|---|
 | kgcDoom_STAT_CandleGen_A01Lit_NoAnim | 873 |
@@ -238,7 +238,7 @@ Every record type can be queried, placed objects, cells and dialogue included. A
 ```
 The game's own is not. A read estimated over 10 s or 2 GB, or of a million records or more, is announced and not started:
 ```text
-> query2 "SELECT count(*) FROM Cell WHERE Flags IS NOT NULL;" --plugins Starfield.esm
+> query "SELECT count(*) FROM Cell WHERE Flags IS NOT NULL;" --plugins Starfield.esm
 Not run. Cell in Starfield.esm is 30,717 records (473.4 MB): about 27 s and about 1.5 GB to read (only the column the query names: Flags, out of each record's JSON; rate measured on Starfield.esm's Cell, 2026-11-15). Call again with allow_heavy=true (command line: --allow-heavy) to run it now. …
 ```
 Such an answer gives three answers: `allow_heavy: true` runs it; leaving it out runs nothing; and where the world link index would make that kind of question fast (`Links WHERE ToKey` over world data), `allow_heavy: "save_index"` runs it and then saves the index, with its size and build time. Otherwise the line says no index would help, as here.
@@ -260,15 +260,15 @@ A join that names a typed view's `Json` (or one of its JSON columns) makes each 
 ## The checks before a query runs
 1. **Names.** A table or column that doesn't exist stops the query with the nearest real names:
 ```text
-> query2 kgcdoom.esm "SELECT EditorID, BaseDamage FROM Weapon;"
+> query kgcdoom.esm "SELECT EditorID, BaseDamage FROM Weapon;"
 Error: Weapon has no column "BaseDamage". Fix: the nearest real names: AttackDamage (Float, WDMG, xEdit name "Base Damage"); MeleeBashDamage (Float, WMEL, xEdit name "Bash Damage"); BaseValue (UInt32, WGEN). Every field of a type is in SELECT Path, Kind, Readable FROM schema.Fields WHERE Type = 'Weapon'; a field that isn't a column can be read with Json ->> '$.Path'.
 
-> query2 kgcdoom.esm "SELECT EditorID FROM Weapons;"
+> query kgcdoom.esm "SELECT EditorID FROM Weapons;"
 Error: there is no table or record type "Weapons". Fix: the nearest real names: Weapon. The record types are in SELECT Sig, Type FROM schema.RecordTypes; a type's lists are views named Type_List (Weapon_Keywords).
 ```
 2. **An EditorID where a FormKey is needed.** Links are stored as FormKeys, so an EditorID is never inside `Json` or a link column:
 ```text
-> query2 kgcdoom.esm "SELECT EditorID FROM Weapon WHERE Json LIKE '%kgcDoom_Tag_WeaponTypeDoom%';"
+> query kgcdoom.esm "SELECT EditorID FROM Weapon WHERE Json LIKE '%kgcDoom_Tag_WeaponTypeDoom%';"
 | EditorID |
 |---|
 [notes] '%kgcDoom_Tag_WeaponTypeDoom%' is the EditorID of kgcDoom_Tag_WeaponTypeDoom (0076BE:kgcdoom.esm). EditorIDs aren't inside a record's JSON: links are written as FormKeys. Search for '0076BE:kgcdoom.esm', or compare a link column with edid(column) = 'kgcDoom_Tag_WeaponTypeDoom'.
@@ -277,13 +277,13 @@ Error: there is no table or record type "Weapons". Fix: the nearest real names: 
 3. **No `ORDER BY`.** `[notes] The query has no ORDER BY, so the order of its rows isn't fixed (they come in file order today). Add ORDER BY to get the same order every time.`
 4. **SQL here only reads.** `DELETE`, `UPDATE`, `INSERT`, `DROP`, `ALTER` or an index on a record table is an error, and so is `ATTACH`. A temporary table of your own can be made and changed:
 ```text
-> query2 kgcdoom.esm "DELETE FROM Weapon;"
+> query kgcdoom.esm "DELETE FROM Weapon;"
 Error: a query may read, and may make temporary tables and indexes of its own; it can't run DELETE on Weapon, which holds the plugins' records as they are read from the files. Fix: write a SELECT, or CREATE TEMP TABLE … AS SELECT … followed by a SELECT. A temporary table of your own can be changed.
 ```
 5. **Cost.** Above.
 6. **No rows.** The answer says why:
 ```text
-> query2 atom74.esm "SELECT EditorID FROM Static ORDER BY 1;"
+> query atom74.esm "SELECT EditorID FROM Static ORDER BY 1;"
 | EditorID |
 |---|
 [notes] No rows: atom74.esm has no Static records (the header index has 0 STAT in it).
@@ -302,7 +302,7 @@ The schema is attached as `schema`. `sfs_describe` is the easy way in; SQL reach
 | `schema.Meta` | The Mutagen version and commit the schema was made from |
 
 ```text
-> query2 "SELECT Path, Kind, Subrecord, Readable FROM schema.Fields WHERE Type = 'Weapon' AND Path LIKE '%Damage%' ORDER BY Path;" --rows 5
+> query "SELECT Path, Kind, Subrecord, Readable FROM schema.Fields WHERE Type = 'Weapon' AND Path LIKE '%Damage%' ORDER BY Path;" --rows 5
 | Path | Kind | Subrecord | Readable |
 |---|---|---|---|
 | AttackDamage | Float | WDMG | Base Damage |

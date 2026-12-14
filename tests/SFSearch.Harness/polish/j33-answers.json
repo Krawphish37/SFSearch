@@ -41,7 +41,7 @@
     },
     {
       "n": 137,
-      "title": "query2: world types left out of Links WHERE ToKey offer the world link index (fix-j33-three-answers)",
+      "title": "query: world types left out of Links WHERE ToKey offer the world link index (fix-j33-three-answers)",
       "before": "The note said only \"name one (WHERE FromType = '…') to have it read, with its cost said first\".",
       "form": {
         "calls": [
@@ -59,7 +59,7 @@
     },
     {
       "n": 138,
-      "title": "query2: \"Not run\" of a world type named with a ToKey gives the three answers, and its JSON gains saveIndex (fix-j33-three-answers)",
+      "title": "query: \"Not run\" of a world type named with a ToKey gives the three answers, and its JSON gains saveIndex (fix-j33-three-answers)",
       "before": "\"Not run. … Call again with allow_heavy=true (command line: --allow-heavy).\" and the JSON's heavy object had no index.",
       "form": {
         "calls": [
@@ -79,7 +79,7 @@
     },
     {
       "n": 139,
-      "title": "query2: \"Not run\" where no index would help says so, and its JSON's saveIndex is null (fix-j33-three-answers)",
+      "title": "query: \"Not run\" where no index would help says so, and its JSON's saveIndex is null (fix-j33-three-answers)",
       "before": "\"Not run. … Call again with allow_heavy=true (command line: --allow-heavy).\": nothing said whether an index would help.",
       "form": {
         "calls": [
@@ -118,12 +118,12 @@
     },
     {
       "n": 141,
-      "title": "sources2: a plugin of over 300,000 placed references without a world link index is searched by its bytes by default, says so and offers the index; the answer is allow_heavy's (fix-j63-scope-reads, GAPS S100; was fix-j33-three-answers, GAPS S96)",
+      "title": "sources: a plugin of over 300,000 placed references without a world link index is searched by its bytes by default, says so and offers the index; the answer is allow_heavy's (fix-j63-scope-reads, GAPS S100; was fix-j33-three-answers, GAPS S96)",
       "before": "\"Starfield.esm has more than 300,000 placed references (…): they weren't searched for placed copies, so an item placed in it isn't listed as one. Call again with allow_heavy=true …\" (the three answers; by default they were left out).",
       "form": {
         "calls": [
-          { "tool": "sfs_run", "params": { "args": ["sources2", "Starfield.esm", "--item", "0476C4:Starfield.esm", "--only"] } },
-          { "tool": "sfs_run", "params": { "args": ["sources2", "Starfield.esm", "--item", "0476C4:Starfield.esm", "--only"], "allow_heavy": true } }
+          { "tool": "sfs_run", "params": { "args": ["sources", "Starfield.esm", "--item", "0476C4:Starfield.esm", "--only"] } },
+          { "tool": "sfs_run", "params": { "args": ["sources", "Starfield.esm", "--item", "0476C4:Starfield.esm", "--only"], "allow_heavy": true } }
         ],
         "pass_if": [
           {
@@ -138,7 +138,7 @@
     },
     {
       "n": 142,
-      "title": "check2: the round trip's \"Not run\" says no index would make it faster (fix-j33-three-answers)",
+      "title": "check: the round trip's \"Not run\" says no index would make it faster (fix-j33-three-answers)",
       "before": "\"Not run. The round trip of … Call again with allow_heavy=true (command line: --allow-heavy).\"",
       "form": {
         "calls": [
@@ -175,11 +175,11 @@
     },
     {
       "n": 144,
-      "title": "archive2 grep: \"Not run\" says no index would make it faster (fix-j33-three-answers)",
+      "title": "archive grep: \"Not run\" says no index would make it faster (fix-j33-three-answers)",
       "before": "\"Not run. … Call again with allow_heavy=true (command line: --allow-heavy).\"",
       "form": {
         "calls": [
-          { "tool": "sfs_run", "params": { "args": [ "archive2", "all", "grep", "zzqqj33", "--ext", "*" ] } }
+          { "tool": "sfs_run", "params": { "args": [ "archive", "all", "grep", "zzqqj33", "--ext", "*" ] } }
         ],
         "pass_if": [
           {
@@ -193,7 +193,7 @@
     },
     {
       "n": 145,
-      "title": "check2: world data left out of the checks says no index would make it faster (fix-j33-three-answers)",
+      "title": "check: world data left out of the checks says no index would make it faster (fix-j33-three-answers)",
       "before": "\"World data was left out of the link and ITM checks: … Add world: true (command line: --world) to include it: about N s more.\"",
       "form": {
         "calls": [

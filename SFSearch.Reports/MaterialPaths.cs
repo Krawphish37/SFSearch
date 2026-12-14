@@ -13,7 +13,7 @@
 //    folders tried, a wrong one would agree with one of the about 1,000 folder hashes left unknown about once in ten
 //    thousand tries, so a wrong path is unlikely but not ruled out.
 // When (fix-s33h): the gather reads every mesh's header, so a plain call doesn't run it. It runs when asked
-// (materials2 --all-paths), and in the service's indexer lane after each look of the header index. What it finds is
+// (materials --all-paths), and in the service's indexer lane after each look of the header index. What it finds is
 // kept for the process and in the scratch folder (material-paths.tsv, about 2 MB), keyed on the size and date of every
 // archive, loose .mat file and plugin it read: every later call and every worker takes it from there while nothing
 // changed. It is derived from file names and the paths files write, as the strings-archive list (fix-h3) is. A path

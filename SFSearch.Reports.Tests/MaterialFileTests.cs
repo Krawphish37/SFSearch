@@ -14,9 +14,9 @@
 //    in no file and no database is told in a note.
 //  - A material that only meshes of the game's own archives name (meshes a plugin's records name) and nothing holds is
 //    the game's gap: told apart, not counted as missing (SFBGS050.esm and the game's orionrifle.nif).
-//  - The single-material view (materials2 --material) looks for a part in the databases the game reads as the report
+//  - The single-material view (materials --material) looks for a part in the databases the game reads as the report
 //    does, reading each whole when the search gets to it.
-//  - The single-material view (materials2 --material) shows the same: for every fourth material file of seven plugins, the
+//  - The single-material view (materials --material) shows the same: for every fourth material file of seven plugins, the
 //    textures of its parts, and the missing ones, are the ones the report lists for it.
 using System.Globalization;
 using System.Text;

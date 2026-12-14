@@ -33,7 +33,7 @@ public static class Program
         var server = builder.Services
             .AddMcpServer(o =>
             {
-                o.ServerInfo = new Implementation { Name = "sfsearch", Version = "2.4" };
+                o.ServerInfo = new Implementation { Name = "sfsearch", Version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "?" };
                 o.ServerInstructions = NewTools.Instructions;
             })
             .WithStdioServerTransport();
@@ -64,6 +64,7 @@ public static class Program
             string candidate = Path.Combine(dir.FullName, "SFSearch");
             if (File.Exists(Path.Combine(candidate, "SFSearch.csproj"))) return candidate;
             if (File.Exists(Path.Combine(dir.FullName, "SFSearch.csproj"))) return dir.FullName;
+            if (File.Exists(Path.Combine(dir.FullName, "sfsearch.home"))) return dir.FullName; // a download
             dir = dir.Parent;
         }
         // Not found: tools then answer that sfs.ps1 wasn't found here, and to pass --home

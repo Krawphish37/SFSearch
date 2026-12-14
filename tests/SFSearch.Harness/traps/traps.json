@@ -1127,7 +1127,7 @@
         "calls": [
           {
             "via": "powershell",
-            "line": "& {sfscmd} query2 kgcdoom.esm \"SELECT count(*) AS N FROM Forms\nWHERE Sig = 'WEAP';\""
+            "line": "& {sfscmd} query kgcdoom.esm \"SELECT count(*) AS N FROM Forms\nWHERE Sig = 'WEAP';\""
           },
           {
             "tool": "sfs_query",
@@ -1138,7 +1138,7 @@
           },
           {
             "args": [
-              "query2",
+              "query",
               "--plugins",
               "kgcdoom.esm",
               "--stdin"

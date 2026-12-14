@@ -8,11 +8,11 @@ namespace SFSearch.ServiceTest;
 
 /// <summary>
 /// `historylook --exe &lt;SFSearch.exe&gt; [--data &lt;Data folder to copy from&gt;]` (2026-11-13, fix S11 of
-/// design\agent-first\GAPS.md): the service looks for changed plugins by itself, so changes2 tells what changed since
+/// design\agent-first\GAPS.md): the service looks for changed plugins by itself, so changes tells what changed since
 /// the service last looked, each change dated by that look, and says which look it compares with. It makes its own
 /// home and test Data folder under the test home (three small plugins copied from Data, which is only read), starts its
 /// own service there with the idle check every 10 s (pluginCheckSeconds in its sfsearch.json), changes the copies (one updated in
-/// place, one removed, one added), waits for the service's look, and asks changes2. Stops its service at the end.
+/// place, one removed, one added), waits for the service's look, and asks changes. Stops its service at the end.
 /// </summary>
 public static partial class T
 {
@@ -44,13 +44,13 @@ public static partial class T
             if (!started.Out.Contains("Service started")) { Check("historylook: the service starts", false, started.Out + started.Err); return; }
 
             // 1. The service begins the history by itself, at its start
-            long ms = await UntilStatus(s => Regex.IsMatch(s, @"^History \(changes2\): .*the last: looked at 3 plugins at .*\(the service, at its start\).*the history begins: 3 plugins remembered", RegexOptions.Multiline), 60000);
+            long ms = await UntilStatus(s => Regex.IsMatch(s, @"^History \(changes\): .*the last: looked at 3 plugins at .*\(the service, at its start\).*the history begins: 3 plugins remembered", RegexOptions.Multiline), 60000);
             string status = await Status();
-            Check("historylook: the service begins the history at its start", ms >= 0, $"{(ms >= 0 ? $"after {ms / 1000.0:0.0} s" : "not within 60 s")}: {Line(status, "History (changes2):")}");
+            Check("historylook: the service begins the history at its start", ms >= 0, $"{(ms >= 0 ? $"after {ms / 1000.0:0.0} s" : "not within 60 s")}: {Line(status, "History (changes):")}");
 
-            // 2. changes2 compares with that look, and nothing changed
-            var r = await Call(Cmd("changes2"));
-            Check("historylook: changes2 says which look it compares with (the service's, at its start)", r.Code == 0 && Regex.IsMatch(r.Out, @"compared with the look of \d{4}-\d\d-\d\d \d\d:\d\d by the service, at its start\)") && r.Out.Contains("No plugin was added, removed or changed") && !r.Out.Contains("The history begins now"),
+            // 2. changes compares with that look, and nothing changed
+            var r = await Call(Cmd("changes"));
+            Check("historylook: changes says which look it compares with (the service's, at its start)", r.Code == 0 && Regex.IsMatch(r.Out, @"compared with the look of \d{4}-\d\d-\d\d \d\d:\d\d by the service, at its start\)") && r.Out.Contains("No plugin was added, removed or changed") && !r.Out.Contains("The history begins now"),
                 Line(r.Out, "Changes in Data since") is { Length: > 0 } head ? head : $"exit {r.Code}: {r.Out.Trim()} {r.Err.Trim()}");
 
             // 3. The copies change: one updated in place (one EditorID letter), one removed, one added
@@ -69,16 +69,16 @@ public static partial class T
             Say($"at {changedAt:HH:mm:ss}: {HistoryPlugins[0]} changed in place (one EditorID letter), {HistoryPlugins[2]} removed, {HistoryAdded} added");
 
             // 4. The service's idle check sees it, with no call
-            ms = await UntilStatus(s => Regex.IsMatch(s, @"^History \(changes2\): .*\(the service's idle check\).*: 3 plugins changed since", RegexOptions.Multiline), 90000);
+            ms = await UntilStatus(s => Regex.IsMatch(s, @"^History \(changes\): .*\(the service's idle check\).*: 3 plugins changed since", RegexOptions.Multiline), 90000);
             status = await Status();
-            Check("historylook: the service's idle check sees the changes by itself", ms >= 0, $"{(ms >= 0 ? $"{ms / 1000.0:0.0} s after the change" : "not within 90 s")}: {Line(status, "History (changes2):")}");
+            Check("historylook: the service's idle check sees the changes by itself", ms >= 0, $"{(ms >= 0 ? $"{ms / 1000.0:0.0} s after the change" : "not within 90 s")}: {Line(status, "History (changes):")}");
 
-            // 5. changes2 afterwards: each change dated by the service's look, not "now"; the answer says which look
+            // 5. changes afterwards: each change dated by the service's look, not "now"; the answer says which look
             await Task.Delay(1100); // so this call's own time can't be the look's second
-            r = await Call(Cmd("changes2", "--json"));
+            r = await Call(Cmd("changes", "--json"));
             string json = r.Out.Trim();
             int brace = json.IndexOf('{');
-            if (brace < 0) { Check("historylook: changes2 --json answers", false, $"exit {r.Code}: {r.Out.Trim()} {r.Err.Trim()}"); return; }
+            if (brace < 0) { Check("historylook: changes --json answers", false, $"exit {r.Code}: {r.Out.Trim()} {r.Err.Trim()}"); return; }
             using var outerDoc = JsonDocument.Parse(json[brace..]);
             // --json: the reply's parts as one object; its "answer" is the report's own JSON, as text
             using var doc = outerDoc.RootElement.TryGetProperty("answer", out var inner) && inner.ValueKind == JsonValueKind.String ? JsonDocument.Parse(inner.GetString()!) : JsonDocument.Parse(json[brace..]);
@@ -88,13 +88,13 @@ public static partial class T
             var rows = root2.GetProperty("changes").EnumerateArray().Select(c => (Plugin: c.GetProperty("plugin").GetString(), Kind: c.GetProperty("kind").GetString(), When: c.GetProperty("when").GetString(), Now: c.GetProperty("foundNow").GetBoolean())).ToList();
             bool rightRows = rows.Count == 3 && rows.All(x => !x.Now && x.When == cw.GetProperty("seen").GetString())
                 && rows.Any(x => x.Plugin == HistoryPlugins[0] && x.Kind == "updated") && rows.Any(x => x.Plugin == HistoryPlugins[2] && x.Kind == "removed") && rows.Any(x => x.Plugin == HistoryAdded && x.Kind == "added");
-            Check("historylook: changes2 lists the 3 changes, each dated by the service's look (not \"now\")",
+            Check("historylook: changes lists the 3 changes, each dated by the service's look (not \"now\")",
                 cw.GetProperty("by").GetString() == "service-check" && rightRows,
                 $"compared with {cw.GetProperty("seen").GetString()} by {cw.GetProperty("byWords").GetString()}; rows: {string.Join("; ", rows.Select(x => $"{x.When} {x.Plugin} {x.Kind}{(x.Now ? " (now)" : "")}"))}");
-            r = await Call(Cmd("changes2", HistoryPlugins[0]));
+            r = await Call(Cmd("changes", HistoryPlugins[0]));
             Check("historylook: one plugin's history says its look too, and what the update did", Regex.IsMatch(r.Out, @"History of weap_starlight\.esm \(.*2 snapshots; compared with the look of .* by a changes call\)") && r.Out.Contains("0 added, 0 removed"),
                 Line(r.Out, "History of") + " / " + Line(r.Out, "Records, from") + $" (exit {r.Code}{(r.Out.Contains("History of") ? "" : ": " + Cut(r.Out + r.Err, 400))})");
-            r = await Call(Cmd("changes2"));
+            r = await Call(Cmd("changes"));
             Check("historylook: the text form names the look it compares with", Regex.IsMatch(r.Out, @"compared with the look of \d{4}-\d\d-\d\d \d\d:\d\d by a changes call\)") && r.Out.Contains("A change's time is the look that first saw it"),
                 Line(r.Out, "Changes in Data since") + $" (exit {r.Code}{(r.Out.Contains("Changes in Data since") ? "" : ": " + Cut(r.Out + r.Err, 400))})");
 
@@ -105,8 +105,8 @@ public static partial class T
             await RunWith(env, "Service", "start");
             status = await Status();
             string cfg = (await RunWith(env, "Service", "config")).Out;
-            Check("historylook: with historyLook off the service doesn't look", Line(status, "History (changes2):").Contains("no look by the service (historyLook is off") && cfg.Contains("only changes2 looks (historyLook is off)"),
-                Line(status, "History (changes2):") + " / " + Line(cfg, "Changed plugins:"));
+            Check("historylook: with historyLook off the service doesn't look", Line(status, "History (changes):").Contains("no look by the service (historyLook is off") && cfg.Contains("only changes looks (historyLook is off)"),
+                Line(status, "History (changes):") + " / " + Line(cfg, "Changed plugins:"));
             await RunWith(env, "Service", "stop");
         }
         finally

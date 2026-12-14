@@ -1,4 +1,4 @@
-// materials2 --material and --texture (GAPS S33): what one material is made of, and which compiled materials use a
+// materials --material and --texture (GAPS S33): what one material is made of, and which compiled materials use a
 // texture. Nothing is stored; the databases read whole stay in memory, as for the materials
 // report, until no view has used them for 5 minutes (ArchiveStore.IdleRelease, S33e).
 //  - A material is looked for at its path as the materials report looks for one: a .mat file (loose in Data, or in an
@@ -420,7 +420,7 @@ public sealed class MaterialsView
         return folder == null ? null : $@"{folder}\{name.ToLowerInvariant()}.mat";
     }
 
-    /// <summary>materials2 --all-paths: tell the paths the cheap tries can't from everything Data names (S33a), gathered
+    /// <summary>materials --all-paths: tell the paths the cheap tries can't from everything Data names (S33a), gathered
     /// now when it isn't kept. Off, a call uses what is kept (in memory, or in the scratch folder) and gathers nothing.</summary>
     public bool AllPaths { get; set; }
 
@@ -666,7 +666,7 @@ public sealed class MaterialsView
         if (answer.Trees.Count > 0)
             answer.Notes.Add("Names are the ones the format gives each part (its CTName). A slot's name is the game's own (its enum BSMaterial::MRTextureChannel); a part's own texture or link overrides what it inherits from its parent. A parent material's path is told from its name and hash when its folder is known.");
         if (answer.Missing)
-            answer.Notes.Add("A database knows a material by a hash of its path: check the path as a mesh or a record writes it (materials2 <plugin> lists those).");
+            answer.Notes.Add("A database knows a material by a hash of its path: check the path as a mesh or a record writes it (materials <plugin> lists those).");
         if (UntoldNote($"The path of {Plural(_untold.Count, "parent material")}") is { } untold) answer.Notes.Add(untold + " Until then it is shown by name and ID.");
         answer.Sources.Add("the databases the game reads: its own materials\\materialsbeta.cdb and every .cdb in a plugin's \" - Main\" archives, as the game's code reads them (a .cdb loose in Data or in another archive isn't read)");
         Cost(answer, dbs.Select(d => d.Db).ToList(), whole);

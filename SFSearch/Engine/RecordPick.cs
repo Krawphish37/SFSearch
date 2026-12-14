@@ -54,7 +54,7 @@ namespace SFSearch.Engine
                 bool listed = main.LoadOrderEntries.Any(e => e.Name.Equals(item, StringComparison.OrdinalIgnoreCase));
                 var near = EngineIndex.NearPlugins(main, item);
                 answer.Fail(listed ? $"{item} is in the load order (plugins.txt) but its file isn't in Data" : $"{item} isn't in Data ({main.Plugins.Count} plugins are there)",
-                    near.Count > 0 ? $"the nearest real names: {string.Join("; ", near)}. A plugin outside Data can be given by its full path" : "check the name (loadorder2 lists the plugins), or give the full path of a plugin file outside Data");
+                    near.Count > 0 ? $"the nearest real names: {string.Join("; ", near)}. A plugin outside Data can be given by its full path" : "check the name (loadorder lists the plugins), or give the full path of a plugin file outside Data");
                 return null;
             }
             if (!File.Exists(full)) { answer.Fail($"there is no file {full}", "check the path, or name a plugin that is in Data"); return null; }
@@ -66,7 +66,7 @@ namespace SFSearch.Engine
         /// <summary>
         /// The record. Null when the answer already holds why not: an error, or the list of the records that fit.
         /// </summary>
-        /// <param name="tool">The tool's verb, for the fix lines ("record", "refs2").</param>
+        /// <param name="tool">The tool's verb, for the fix lines ("record", "refs").</param>
         public static Picked? Resolve(EngineIndex eng, string record, string? plugin, EngineAnswer answer, string tool)
         {
             var main = eng.Index;
@@ -156,7 +156,7 @@ namespace SFSearch.Engine
                 if (p == null)
                 {
                     answer.Fail(main.LoadOrderEntries.Any(e => e.Name.Equals(fo, StringComparison.OrdinalIgnoreCase)) ? $"{fo} is in the load order (plugins.txt) but its file isn't in Data, so {fid:X6}:{fo} can't be read" : $"{fo} isn't in Data, so {fid:X6}:{fo} can't be read ({main.Plugins.Count} plugins are there)",
-                        "check the plugin's name (loadorder2 lists the plugins)");
+                        "check the plugin's name (loadorder lists the plugins)");
                     return null;
                 }
                 if (main.Versions(p.Name, fid) == null)
@@ -165,7 +165,7 @@ namespace SFSearch.Engine
                     string top = seg != null && seg.FirstUnresolved > seg.FirstOwn ? $", its own IDs go up to {seg[seg.FirstUnresolved - 1].LocalId:X6}" : "";
                     if (fid < 0x800 && p.Name.Equals("Starfield.esm", StringComparison.OrdinalIgnoreCase))
                         answer.Fail($"{fid:X6}:Starfield.esm is one of the forms built into the game{(fid == 0x14 ? " (PlayerRef, the player's reference)" : fid == 0x7 ? " (Player)" : "")}: the engine's own forms (Starfield.esm IDs below 000800) are in no plugin file, so there is no record to show",
-                            $"refs2 {fid:X6}:Starfield.esm lists the records that link to it");
+                            $"refs {fid:X6}:Starfield.esm lists the records that link to it");
                     else
                     answer.Fail($"no plugin holds {fid:X6}:{p.Name} ({p.Name} has {seg?.Count ?? 0:N0} records{top})", "check the ID: find shows what an ID or EditorID is");
                     return null;

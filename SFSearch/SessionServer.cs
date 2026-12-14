@@ -66,9 +66,11 @@ namespace SFSearch
         static void StartLocked()
         {
             if (Wire.RunningService(Home.Dir) is { } p) { Console.WriteLine($"The service is already running (process {p.Id}). Every command goes to it until 'Service stop'."); return; }
-            // Run from a copy of the program, so sfs.cmd can still rebuild SFSearch while the service runs.
+            // Run from a copy of the program, so sfs.cmd can still rebuild SFSearch while the service runs. A download is
+            // never rebuilt (and its folder carries .NET itself), so it runs in place.
             string bin = AppContext.BaseDirectory;
             string exeName = Path.GetFileName(Environment.ProcessPath ?? "SFSearch.exe");
+            if (Home.IsDownload) { StartService(Environment.ProcessPath ?? Path.Combine(bin, exeName)); return; }
             string root = Path.Combine(Path.GetTempPath(), "sfsearch_service_bin");
             string copy = Path.Combine(root, DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + "_" + Environment.ProcessId);
             Directory.CreateDirectory(copy);
@@ -93,14 +95,62 @@ namespace SFSearch
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
-            string exe = Path.Combine(copy, exeName);
+            StartService(Path.Combine(copy, exeName));
+        }
+
+        /// <summary>
+        /// Starts a program with no window and none of this process's handles. Process.Start without the shell hands its
+        /// handles on: the service would then hold the pipes of whoever started this command (the MCP adapter reads this
+        /// command's output to its end), so that caller would wait for as long as the service runs.
+        /// </summary>
+        static void StartDetached(string exe, string arguments)
+        {
+            var si = new STARTUPINFOW { cb = System.Runtime.InteropServices.Marshal.SizeOf<STARTUPINFOW>() };
+            var commandLine = new System.Text.StringBuilder($"\"{exe}\" {arguments}");
+            const uint CREATE_NO_WINDOW = 0x08000000;
+            if (!CreateProcessW(exe, commandLine, IntPtr.Zero, IntPtr.Zero, false, CREATE_NO_WINDOW, IntPtr.Zero, null, ref si, out var pi))
+                throw new System.ComponentModel.Win32Exception(System.Runtime.InteropServices.Marshal.GetLastWin32Error(), $"The service couldn't be started from {exe}");
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        struct STARTUPINFOW
+        {
+            public int cb;
+            public string? lpReserved, lpDesktop, lpTitle;
+            public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+            public short wShowWindow, cbReserved2;
+            public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+        }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct PROCESS_INFORMATION { public IntPtr hProcess, hThread; public int dwProcessId, dwThreadId; }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern bool CreateProcessW(string? applicationName, System.Text.StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
+            bool inheritHandles, uint creationFlags, IntPtr environment, string? currentDirectory, ref STARTUPINFOW startupInfo, out PROCESS_INFORMATION processInformation);
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool CloseHandle(IntPtr handle);
+
+        /// <summary>Starts the service from this program file and waits for it to answer.</summary>
+        static void StartService(string exe)
+        {
             // A hidden window of its own, so it never holds the caller's console open. The service itself runs .NET's
             // workstation garbage collector (J59): the program starts on server for a command run without the service
             // (SFSearch.csproj), and the service only hands out work. A shell start takes this process's environment.
             string? gcWas = Environment.GetEnvironmentVariable("DOTNET_gcServer"), datasWas = Environment.GetEnvironmentVariable("DOTNET_GCDynamicAdaptationMode");
             Environment.SetEnvironmentVariable("DOTNET_gcServer", "0");
             Environment.SetEnvironmentVariable("DOTNET_GCDynamicAdaptationMode", null);
-            try { Process.Start(new ProcessStartInfo(exe, $"service run \"{Home.Dir}\"") { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden }); }
+            try
+            {
+                // A download: Windows marks downloaded files, and a start through the shell then stops on its "Open File -
+                // Security Warning" window, here for a hidden service at the moment an agent's first call waits for it.
+                // The program is already running, so it starts its second copy as a child process of its own.
+                if (Home.IsDownload) StartDetached(exe, $"service run \"{Home.Dir}\"");
+                else Process.Start(new ProcessStartInfo(exe, $"service run \"{Home.Dir}\"") { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden });
+            }
             finally
             {
                 Environment.SetEnvironmentVariable("DOTNET_gcServer", gcWas);

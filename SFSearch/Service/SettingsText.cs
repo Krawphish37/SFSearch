@@ -61,7 +61,7 @@ namespace SFSearch.Service
                 "0, or a number of MB from 256 up (a smaller one counts as 256). 0: half of workerMaxMB, at least 1,024 and at most 3,072.",
                 "0.", f => MB(f.WorkerRecycleMB), "0", c => MB(c.WorkerRecycleMB)),
             new("workerMaxMB", "SFSEARCH_WORKER_MAX_MB",
-                "one command is stopped mid-way, with a clear error, when its worker passes this much memory (MB). A heavy command has its own allowance (heavyMinMB), and the indexer's jobs may use at least 3 GB. A SQL query (query2, saved, sfs_query) is held to the same allowance: a statement that would pass it stops a little under it with \"the query was stopped: it took this command to ... GB of memory\" and what to narrow, and big sorts, groups and temporary tables write what doesn't fit to temporary files in SFSearch\\scratch\\query\\temp (deleted when the query ends) instead of growing in memory, so they finish on any PC; one query's temporary files may take 4 times this, 4 to 32 GB: a query whose sort would keep each record's whole Json past that is answered \"Not run\" with its size before it starts (allow_heavy runs it when the drive has room), and one that writes more while it runs stops with \"its temporary files passed ... GB\". A larger number lets one command, and one query, use more memory; a number as large as this PC's memory lets them use all of it.",
+                "one command is stopped mid-way, with a clear error, when its worker passes this much memory (MB). A heavy command has its own allowance (heavyMinMB), and the indexer's jobs may use at least 3 GB. A SQL query (query, saved, sfs_query) is held to the same allowance: a statement that would pass it stops a little under it with \"the query was stopped: it took this command to ... GB of memory\" and what to narrow, and big sorts, groups and temporary tables write what doesn't fit to temporary files in SFSearch\\scratch\\query\\temp (deleted when the query ends) instead of growing in memory, so they finish on any PC; one query's temporary files may take 4 times this, 4 to 32 GB: a query whose sort would keep each record's whole Json past that is answered \"Not run\" with its size before it starts (allow_heavy runs it when the drive has room), and one that writes more while it runs stops with \"its temporary files passed ... GB\". A larger number lets one command, and one query, use more memory; a number as large as this PC's memory lets them use all of it.",
                 "0, or a number of MB from 512 up (a smaller one counts as 512). 0: a third of serviceMaxMB, at least 1,536 and at most 6,144 (2.7 GB on a 16 GB PC, 6 GB on a 64 GB PC).",
                 "0.", f => MB(f.WorkerMaxMB), "0", c => MB(c.WorkerMaxMB)),
             new("workerRecycleCommands", "SFSEARCH_WORKER_JOBS",
@@ -96,11 +96,11 @@ namespace SFSearch.Service
                 "30: a heavy command may run 30 minutes.", null, "30", c => c.HeavyJobTimeoutMinutes + " min"),
             new("pluginCheckSeconds", null,
                 "how often (seconds) the service checks the plugins in Data while it is idle (no command for 30 s), so a plugin you add, remove or change is in its indexes before your next command needs it. A check reads each plugin's size, date and first and last 64 KB: about 30 ms when nothing changed. A command checks the plugins it reads anyway, so nothing is ever read stale.",
-                "10 to 86400 (a day); a number outside counts as the nearest end. Shorter: a change shows sooner, and changes2 dates it closer to when it happened. Longer: fewer checks.",
+                "10 to 86400 (a day); a number outside counts as the nearest end. Shorter: a change shows sooner, and changes dates it closer to when it happened. Longer: fewer checks.",
                 "600: a check every 10 minutes.", null, "600", c => c.PluginCheckSeconds.ToString("N0", CultureInfo.InvariantCulture) + " s (" + EveryText(c.PluginCheckSeconds) + ")"),
             new("historyLook", null,
-                "whether the service looks by itself for what changed in Data, for changes2's history (plugins added, removed, updated; patches at risk). The history (kept\\history) holds each plugin copy's FormKeys and record types, no record contents.",
-                "true: the service looks at its start and at each idle check above, so changes2 dates a change near when it happened and compares with the service's last look (a look when nothing changed takes a few milliseconds). false: only changes2 looks, when it is asked, and dates a change by that call.",
+                "whether the service looks by itself for what changed in Data, for changes's history (plugins added, removed, updated; patches at risk). The history (kept\\history) holds each plugin copy's FormKeys and record types, no record contents.",
+                "true: the service looks at its start and at each idle check above, so changes dates a change near when it happened and compares with the service's last look (a look when nothing changed takes a few milliseconds). false: only changes looks, when it is asked, and dates a change by that call.",
                 "true.", null, "true", c => c.HistoryLook ? "true" : "false"),
             new("keepStartupIndexes", null,
                 "whether the header index (every record's FormID, EditorID, type, who holds it) and the link index (what points at what, in-game names), which the service builds from your plugin files, are kept between service starts in SFSearch\\indexes.",
@@ -120,7 +120,7 @@ namespace SFSearch.Service
                 "a number from 1 up (0 or less counts as 1).",
                 "500.", null, "500", c => c.QueueLimit.ToString("N0", CultureInfo.InvariantCulture)),
             new("champollion", "SFSEARCH_CHAMPOLLION",
-                "Champollion.exe, the Papyrus decompiler scripts2 uses (version 1.3.2 or newer). The environment variable wins over this setting, and this setting over the tools folder.",
+                "Champollion.exe, the Papyrus decompiler scripts uses (version 1.3.2 or newer). The environment variable wins over this setting, and this setting over the tools folder.",
                 "the full path to Champollion.exe, or empty.",
                 "empty: SFSearch looks for it in its tools\\champollion folder.", f => Path.Combine(f.Home, "tools", "champollion", "Champollion.exe"), "\"\"",
                 c => string.IsNullOrWhiteSpace(c.Champollion) ? "(empty)" : c.Champollion!),
@@ -248,7 +248,7 @@ namespace SFSearch.Service
 {c.MemoryLines()}
 Heavy commands (estimated at {c.HeavyMinMB} MB or more): one at a time, each may take {c.HeavyJobTimeoutMinutes} min, and one starts only when Windows has its estimate plus {c.HeavySpareMB} MB available. {(c.AskBeforeHeavy ? "Heavy work answers with its cost first and runs when asked again with allow_heavy (askBeforeHeavy is true)." : "Heavy work runs without asking first (askBeforeHeavy is false).")}
 Indexes: {(c.KeepStartupIndexes ? $"the header index and the link index are kept between service starts in {Path.Combine(home, "indexes")} and brought up to date plugin by plugin (keepStartupIndexes)" : "the header index and the link index are emptied at every service start and built again (keepStartupIndexes is false)")}. {(c.KeepsRemovedParts ? $"The parts of plugins no longer in Data are kept up to {c.KeepRemovedPluginIndexMB:N0} MB, the plugin out of Data longest deleted first (keepRemovedPluginIndexMB)" : "The parts of plugins no longer in Data are deleted at the next start (keepRemovedPluginIndexMB 0)")}. 'indexes' shows them and their size.
-Changed plugins: while idle, the service checks the plugins in Data {EveryText(c.PluginCheckSeconds)} (pluginCheckSeconds); changes2's history: {(c.HistoryLook ? "the service looks by itself, at its start and at each of those checks (historyLook)" : "only changes2 looks (historyLook is off)")}.
+Changed plugins: while idle, the service checks the plugins in Data {EveryText(c.PluginCheckSeconds)} (pluginCheckSeconds); changes's history: {(c.HistoryLook ? "the service looks by itself, at its start and at each of those checks (historyLook)" : "only changes looks (historyLook is off)")}.
 Queue limit: {c.QueueLimit}.{UnusedLines(home)}");
             return sb.ToString();
         }

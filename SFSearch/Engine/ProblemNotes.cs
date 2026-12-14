@@ -61,7 +61,7 @@ namespace SFSearch.Engine
             }
             if (pr.OverridesOfNothing.Count > 0) parts.Add($"{pr.OverridesOfNothing.Count:N0} override(s) of a record their master doesn't have.");
             // Mutagen refuses a plugin that holds a FormKey twice (C204, fixes.17): its error names each pair
-            if (pr.Refused != null) parts.Add($"Mutagen refuses it ({pr.Refused.TrimEnd('.')}). It is left out of queries and of the winners, as Mutagen's load order leaves it out: the version before each of its overrides wins. record (every view) and check2 still read it, with Mutagen's read for diagnosis (DuplicateFormKeys = KeepLater: of each pair, the later record).");
+            if (pr.Refused != null) parts.Add($"Mutagen refuses it ({pr.Refused.TrimEnd('.')}). It is left out of queries and of the winners, as Mutagen's load order leaves it out: the version before each of its overrides wins. record (every view) and check still read it, with Mutagen's read for diagnosis (DuplicateFormKeys = KeepLater: of each pair, the later record).");
             else if (pr.Duplicates > 0) parts.Add($"{pr.Duplicates:N0} record(s) repeat a FormKey the plugin already holds (of two in one group, Mutagen reads the later one only).");
             if (pr.MasterRefused != null) parts.Add($"its master {pr.MasterRefused} is refused by Mutagen, so it is left out of queries and of the winners too, as Mutagen's load order leaves it out.");
             if (pr.MasterUnreadable != null) parts.Add($"its master {pr.MasterUnreadable} can't be loaded (a master of it isn't in Data), so it can't be loaded either: it is left out of queries and of the winners, as Mutagen's load order leaves it out.");

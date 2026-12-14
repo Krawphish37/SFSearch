@@ -662,7 +662,7 @@ static class CheckTests
     // ---------------------------------------------------------------- World data left out, and included
     /// <summary>
     /// darkstar.esm's 20 ITMs (FORMID-TODO item 6, 2026-11-13) hold their master's data under other record header
-    /// numbers (form version 582 vs 581, version control zeroed). check2 keeps the 20 and names each one's header
+    /// numbers (form version 582 vs 581, version control zeroed). check keeps the 20 and names each one's header
     /// difference, as the raw reader reads both headers; the note explains it once.
     /// </summary>
     public static string ItmHeaders(Ctx ctx)
@@ -685,15 +685,15 @@ static class CheckTests
     }
 
     /// <summary>
-    /// GAPS S48: check2's ITM list comes in pages, and the count line said "199 ITMs" above the first 119 rows. The count
+    /// GAPS S48: check's ITM list comes in pages, and the count line said "199 ITMs" above the first 119 rows. The count
     /// line now says how many of its rows the page holds, and --all prints every row with no cursor. sfta01.esm with
     /// world data has 199 ITMs (the ITM hunt of 2026-11-15), more than a page holds.
     /// </summary>
     public static string ItmPaging(Ctx ctx)
     {
         if (!ctx.HasToday) return "SKIP this worktree's SFSearch wasn't given (--sfsearch and --home)";
-        string? paged = ctx.Today("check2_itm_paged__sfta01.esm", "check2", "sfta01.esm", "--what", "itm", "--world", "--allow-heavy");
-        string? all = ctx.Today("check2_itm_all__sfta01.esm", "check2", "sfta01.esm", "--what", "itm", "--world", "--allow-heavy", "--all");
+        string? paged = ctx.Today("check2_itm_paged__sfta01.esm", "check", "sfta01.esm", "--what", "itm", "--world", "--allow-heavy");
+        string? all = ctx.Today("check2_itm_all__sfta01.esm", "check", "sfta01.esm", "--what", "itm", "--world", "--allow-heavy", "--all");
         if (paged == null || all == null) return "SKIP today's SFSearch couldn't be run";
         static List<string> Rows(string text) => text.Replace("\r", "").Split('\n').Where(l => l.StartsWith("  ", StringComparison.Ordinal) && l.Contains(": identical to ", StringComparison.Ordinal)).ToList();
         var allRows = Rows(all); var pageRows = Rows(paged);
@@ -732,7 +732,7 @@ static class CheckTests
     }
 
     /// <summary>
-    /// GAPS S47: the navmesh info map is never read as JSON, so check2 left SFBGS006.esm's override of it
+    /// GAPS S47: the navmesh info map is never read as JSON, so check left SFBGS006.esm's override of it
     /// (000FF1:Starfield.esm) out of the ITM test: 30 of its 31 overrides compared. It is held against Starfield.esm's by
     /// its bytes now: 12,630 bytes against 53,882,334, so all 31 are compared and the ITMs stay 22.
     /// </summary>
@@ -746,7 +746,7 @@ static class CheckTests
     }
 
     /// <summary>
-    /// GAPS S49: check2's ITM test with the xEdit-style verdict. SF1Edit 4.1.5q's "Identical to Master" filter lists
+    /// GAPS S49: check's ITM test with the xEdit-style verdict. SF1Edit 4.1.5q's "Identical to Master" filter lists
     /// 92 overrides of MissionsGalore.esm and 27 of economy.esm (the ITM hunt of 2026-11-15); the strict verdict 4 and 1.
     /// With like_xedit the counts are SF1Edit's, every added row names its rule, and the strict default is unchanged.
     /// </summary>
@@ -1070,7 +1070,7 @@ static class RefusedTests
     /// <summary>
     /// fixes.17 (C204, GAPS Part 2 row 6, the user's decision): Mutagen refuses MissionsGalore.esm (GLOB 000867 twice,
     /// GLOB/TMLM 000869). The header index takes Mutagen's error, leaves the plugin out of the winners (Starfield.esm's
-    /// MB_MaxTargetLevel wins again), changes lists it, and check2 and the raw view still read it (KeepLater).
+    /// MB_MaxTargetLevel wins again), changes lists it, and check and the raw view still read it (KeepLater).
     /// </summary>
     public static string MissionsGalore(Ctx ctx)
     {
@@ -1094,11 +1094,11 @@ static class RefusedTests
         for (int i = 0; i < overrides; i++) if (s.Index.IsWinner(new RecordRef(p.Id, i))) stillWin++;
         Ctx.Check(stillWin == 0, $"{stillWin} of {Name}'s {overrides} overrides still win");
 
-        // changes2 lists it with Mutagen's error
+        // changes lists it with Mutagen's error
         var changes = new ChangesReport(s, historyFolder: ctx.Folder("refused-history")).Changes();
         Ctx.Check(changes.Refused.Any(r => r.Plugin == Name && r.Why == refused), $"changes doesn't list {Name} as refused ({changes.Refused.Count} listed)");
 
-        // check2 reads it all the same (KeepLater): the repeated FormKeys and the FormIDs past its masters, as before fixes.17
+        // check reads it all the same (KeepLater): the repeated FormKeys and the FormIDs past its masters, as before fixes.17
         var check = new CheckReport(s).Check(Name);
         var repeat = check.Finding("formkey-repeat"); var prefix = check.Finding("formid-master");
         Ctx.Check(repeat.Rows.Count == 4 && repeat.Note != null && repeat.Note.Contains("Mutagen refuses the plugin", StringComparison.Ordinal), $"formkey-repeat: {repeat.Rows.Count} rows, note {repeat.Note}");
@@ -1108,6 +1108,6 @@ static class RefusedTests
         var a = s.Engine.Find(Name, "ShipTerminalMod_Show_ModSettings_MissionsGalore");
         var raw = s.Engine.Raw(a);
         Ctx.Check(raw.Signature == "GLOB", $"the raw view of 000867 reads {raw.Signature}");
-        return $"{Name}: refused ({refused!.Length} characters of Mutagen's error: 2 pairs, 000867 GLOB/GLOB and 000869 GLOB/TMLM), left out; 028FBC:Starfield.esm won by {winner}, none of its {overrides} overrides wins; changes lists it; check2 read {check.RecordsRead} records (formkey-repeat {repeat.Rows.Count} rows, formid-master {prefix.Rows.Count}); the raw view reads 000867 ({raw.Signature})";
+        return $"{Name}: refused ({refused!.Length} characters of Mutagen's error: 2 pairs, 000867 GLOB/GLOB and 000869 GLOB/TMLM), left out; 028FBC:Starfield.esm won by {winner}, none of its {overrides} overrides wins; changes lists it; check read {check.RecordsRead} records (formkey-repeat {repeat.Rows.Count} rows, formid-master {prefix.Rows.Count}); the raw view reads 000867 ({raw.Signature})";
     }
 }

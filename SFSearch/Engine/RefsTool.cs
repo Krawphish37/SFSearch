@@ -14,7 +14,7 @@ using SFSearch.Reports;
 namespace SFSearch.Engine
 {
     /// <summary>
-    /// refs (tool sfs_refs, command-line verb refs2; Refs was the older command, removed in 2.0): what points at a record, what
+    /// refs (tool sfs_refs, command-line verb refs; written refs2 from 2.0 to 2.6.0, which still runs it): what points at a record, what
     /// it points at, or both. Links into a record are found two ways, both exact (design\agent-first\ARCHITECTURE.md
     /// section 5): from the link index of each plugin that has one, and by a search of the plugin's bytes for the
     /// target's FormID, each hit confirmed by reading that record through Mutagen. World records (cells' content,
@@ -34,7 +34,7 @@ namespace SFSearch.Engine
         public const long AutoWorldBytes = 256L << 20;
 
         public const string Help = """
-            refs2 <record> [--direction in|out|both] [--in <plugin,...>] [--types <type,...>] [--world | --world=save-index | --no-world] [--search index|bytes]
+            refs <record> [--direction in|out|both] [--in <plugin,...>] [--types <type,...>] [--world | --world=save-index | --no-world] [--search index|bytes]
                   [--plugin <plugin>] [--limit N] [--cursor C]
               What points at a record (in, the default), what it points at (out), or both. Read live: no database is read or built.
 
@@ -111,7 +111,7 @@ namespace SFSearch.Engine
             if (limit != null && !int.TryParse(limit, NumberStyles.Integer, CultureInfo.InvariantCulture, out ask.Limit))
                 answer.Fail($"--limit takes a number, not '{limit}'", "give the number of rows, e.g. --limit 100", 2);
             else if (stray.Count > 0)
-                answer.Fail($"refs2 has no option {string.Join(", ", stray)}", "its options are --direction, --in, --types, --world, --world=save-index, --no-world, --search, --plugin, --limit and --cursor (refs2 --help shows them)", 2);
+                answer.Fail($"refs has no option {string.Join(", ", stray)}", "its options are --direction, --in, --types, --world, --world=save-index, --no-world, --search, --plugin, --limit and --cursor (refs --help shows them)", 2);
             else
             {
                 ask.Record = string.Join(" ", args);
@@ -127,7 +127,7 @@ namespace SFSearch.Engine
             catch (FileNotFoundException e) { answer.Fail(e.Message.Split('\n')[0], "set the Data folder with SetData, or the SFSEARCH_DATA environment variable"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
             {
-                answer.Fail($"the links couldn't be read ({e.Message.TrimEnd('.')})", "ask again; if it stays, run loadorder2 problems to see which plugin is at fault");
+                answer.Fail($"the links couldn't be read ({e.Message.TrimEnd('.')})", "ask again; if it stays, run loadorder problems to see which plugin is at fault");
             }
             catch (Exception e) when (e is not OutOfMemoryException and not StackOverflowException and not System.Threading.ThreadAbortException)
             {
@@ -214,7 +214,7 @@ namespace SFSearch.Engine
             }
             else
             {
-                pick = RecordPick.Resolve(eng, ask.Record, ask.Plugin, answer, "refs2");
+                pick = RecordPick.Resolve(eng, ask.Record, ask.Plugin, answer, "refs");
                 if (pick == null) return;
                 owner = pick.Owner; localId = pick.LocalId;
                 targetLabel = ProblemNotes.Label(pick.Info);
@@ -279,7 +279,7 @@ namespace SFSearch.Engine
                 {
                     // Names, patterns and sets (@official) through the one resolver every verb uses (GAPS S117)
                     PluginNaming naming;
-                    try { naming = PluginSets.Resolve(main, Home.SplitPluginList(ask.In!), winnersAllowed: false, verb: "refs2"); }
+                    try { naming = PluginSets.Resolve(main, Home.SplitPluginList(ask.In!), winnersAllowed: false, verb: "refs"); }
                     catch (PluginSetException e) { answer.Fail(e.Message, e.Fix, 2); return; }
                     var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     foreach (var item in naming.Picks)
@@ -799,16 +799,16 @@ namespace SFSearch.Engine
         /// "how does the player get it".</summary>
         static readonly HashSet<string> Holdable = new(StringComparer.Ordinal) { "WEAP", "ARMO", "AMMO", "ALCH", "BOOK", "MISC", "KEYM", "LVLI" };
 
-        /// <summary>The one line that names sources2 for an item: the call in the form the caller can make.</summary>
+        /// <summary>The one line that names sources for an item: the call in the form the caller can make.</summary>
         static string? HowToGet(Picked pick, HeaderIndex main, bool asTool)
         {
             string sig = pick.Info.Signature;
             if (!Holdable.Contains(sig)) return null;
-            // sources2 reads the items a plugin adds: the record's own plugin
+            // sources reads the items a plugin adds: the record's own plugin
             string? plugin = pick.ByPath && pick.Plugin.Name.Equals(pick.Owner, StringComparison.OrdinalIgnoreCase) ? pick.Plugin.Path : main.Plugin(pick.Owner)?.Name;
             if (plugin == null) return null;
             string item = pick.Info.EditorId is { Length: > 0 } e && !e.Contains(' ') ? e : $"{pick.LocalId:X6}:{pick.Owner}";
-            var args = new List<string> { "sources2", plugin, "--item", item };
+            var args = new List<string> { "sources", plugin, "--item", item };
             if (sig is not ("WEAP" or "ARMO")) args.AddRange(new[] { "--types", sig });
             string call = asTool ? $"sfs_run with args [{string.Join(", ", args.Select(x => "\"" + x.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""))}]" : string.Join(" ", args.Select(x => x.Contains(' ') ? $"\"{x}\"" : x));
             return $"How the player gets it: {call}. That report follows these links on to vendors, quest rewards, recipes, containers and placed copies.";

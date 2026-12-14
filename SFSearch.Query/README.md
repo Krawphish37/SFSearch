@@ -5,7 +5,7 @@ SQL over plugin data that is read live. Nothing is kept between runs.
 - SQL sees typed views made from `schema.db`: one per record type, one per list.
 - A wrong name, a heavy read and an empty answer each get a plain line that says what to do.
 
-It is a library: SFSearch's `query2` and `saved` verbs (tools `sfs_query` and `sfs_saved`, `SFSearch\Engine\QueryTool.cs`, `SavedTool.cs`) are built on it.
+It is a library: SFSearch's `query` and `saved` verbs (tools `sfs_query` and `sfs_saved`, `SFSearch\Engine\QueryTool.cs`, `SavedTool.cs`) are built on it.
 
 ## Use it
 ```csharp

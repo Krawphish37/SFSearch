@@ -198,7 +198,7 @@ public sealed partial class QueryEngine
                     _ => $"the filter matched nothing among the {_members.Sum(p => (long)p.Segment!.Count):N0} records of the header index for this scope",
                 });
             if (reasons.Count == 0 && toks.Any(t => t.Is("Meta") || t.Is("Masters")))
-                reasons.Add("Meta and Masters were tables of the old databases (a plugin's source stamp, its masters): a plugin's header is in the table Plugins now (SELECT Plugin, Masters, Version, NumRecords FROM Plugins), and loadorder2 <plugin> shows it");
+                reasons.Add("Meta and Masters were tables of the old databases (a plugin's source stamp, its masters): a plugin's header is in the table Plugins now (SELECT Plugin, Masters, Version, NumRecords FROM Plugins), and loadorder <plugin> shows it");
             if (reasons.Count == 0)
                 reasons.Add(toks.Any(t => t.IsName && (t.Text.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase) || t.Text.StartsWith("pragma_", StringComparison.OrdinalIgnoreCase)))
                     ? "the record tables aren't in SQLite's own list of tables: a type's view is made when a query names it. The record types are in SELECT Sig, Type FROM schema.RecordTypes, a type's fields and lists in SELECT Path, Kind, Readable FROM schema.Fields WHERE Type = '…' (a list's view is Type_List: Npc_Factions), and SELECT * FROM <view> LIMIT 1 shows a view's columns"

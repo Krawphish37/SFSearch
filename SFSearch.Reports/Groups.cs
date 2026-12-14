@@ -142,7 +142,7 @@ public sealed class GroupsReport(ReportSession session)
                 uint sig = *(uint*)h, size = *(uint*)(h + 4);
                 if (sig == Grup)
                 {
-                    if (size < Head || pos + size > limit) throw new ReportException($"{p.Name} has a group of size {size} at 0x{pos:X} that doesn't fit its place", "the file may be damaged; check2 reads it");
+                    if (size < Head || pos + size > limit) throw new ReportException($"{p.Name} has a group of size {size} at 0x{pos:X} that doesn't fit its place", "the file may be damaged; check reads it");
                     int gtype = *(int*)(h + 12);
                     uint label = *(uint*)(h + 8);
                     var row = new GroupRow
@@ -157,7 +157,7 @@ public sealed class GroupsReport(ReportSession session)
                     pos += Head;
                     continue;
                 }
-                if (pos + Head + size > limit) throw new ReportException($"{p.Name} has a record of size {size} at 0x{pos:X} that runs past its group", "the file may be damaged; check2 reads it");
+                if (pos + Head + size > limit) throw new ReportException($"{p.Name} has a record of size {size} at 0x{pos:X} that runs past its group", "the file may be damaged; check reads it");
                 if (stack.Count > 0) stack[^1].Row.Records++;
                 pos += Head + size;
             }

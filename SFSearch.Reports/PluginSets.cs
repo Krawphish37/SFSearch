@@ -32,14 +32,14 @@ public sealed class PluginSet
         try { naming = PluginSets.Resolve(index, PluginSets.Split(text)); }
         catch (PluginSetException e) { throw new ReportException(e.Message, e.Fix); }
         if (naming.Picks.FirstOrDefault(p => p.Kind == PluginPickKind.Other) is { } other)
-            throw new ReportException($"there is no plugin named {other.Item} in the Data folder", "check the name; loadorder2 lists the plugins (a file outside Data can't be profiled)");
+            throw new ReportException($"there is no plugin named {other.Item} in the Data folder", "check the name; loadorder lists the plugins (a file outside Data can't be profiled)");
         var list = naming.Plugins.OrderBy(p => p.Order.Enabled ? 0 : 1).ThenBy(p => p.Order.Position < 0 ? int.MaxValue : p.Order.Position).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        if (list.Count == 0) throw new ReportException($"\"{text}\" names no plugin that is in Data", "loadorder2 lists the plugins");
+        if (list.Count == 0) throw new ReportException($"\"{text}\" names no plugin that is in Data", "loadorder lists the plugins");
         return new PluginSet { Plugins = list, WinnersOnly = naming.WinnersOnly, Shown = naming.Shown(list.Select(p => p.Name).ToList()) };
     }
 
     /// <summary>
-    /// The plugins a text names, for a report that reads each plugin by itself (scripts2): set and pattern items become
+    /// The plugins a text names, for a report that reads each plugin by itself (scripts): set and pattern items become
     /// the names of their plugins in Data; any other item (a name, the path of a plugin file) stays as written for the
     /// report to open. Shown: how they were named, when a set is among them ("@official (33 plugins)"); else null.
     /// </summary>

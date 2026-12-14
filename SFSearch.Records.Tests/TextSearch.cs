@@ -288,7 +288,7 @@ static class TextSearch
     /// through Mutagen's reader, its strings at the schema's paths; the search offers a VMAD only when a run of bytes after
     /// a 2-byte length could be the text, then reads it through Mutagen too; both must give the same strings. (2) find's
     /// plain search: a script's string property, a quest log entry's note in Starfield.esm, a component's rig file. (3)
-    /// The cost over the whole load order, and how many records check2's stored-text rule reads through Mutagen.
+    /// The cost over the whole load order, and how many records check's stored-text rule reads through Mutagen.
     /// </summary>
     public static string Plain(Ctx ctx)
     {
@@ -342,8 +342,8 @@ static class TextSearch
         report.AddRange(onlyMutagen.Take(200).Select(x => "only Mutagen: " + x)); report.AddRange(onlySearch.Take(200).Select(x => "only the search: " + x));
         Check(onlyMutagen.Count == 0 && onlySearch.Count == 0, $"scripts' strings: {onlyMutagen.Count} only in Mutagen's reading ({string.Join("; ", onlyMutagen.Take(3))}), {onlySearch.Count} only in the search ({string.Join("; ", onlySearch.Take(3))})");
         Check(notRun.Count == 0, $"{notRun.Count} strings Mutagen reads aren't a run after a 2-byte length that reads as text: {string.Join("; ", notRun.Take(3))}");
-        Check(outsideOffered == outsideRecords, $"check2 offers {outsideOffered} of the {outsideRecords} VMAD records with a string outside ASCII");
-        parts.Add($"scripts' strings (VMAD): {N(truth.Count)} strings in {N(records)} records read through Mutagen's reader ({N(vmads)} VMAD in Data, at most {MostRecords} a plugin, {capped} plugins capped), the same {N(searched.Count)} the search finds, each one a run of bytes after a 2-byte length that reads as text; {N(offered)} records offered by their bytes for /(?s)./; {outsideRecords} records with a string outside ASCII, every one offered to check2; {clock.Elapsed.TotalSeconds:F1} s");
+        Check(outsideOffered == outsideRecords, $"check offers {outsideOffered} of the {outsideRecords} VMAD records with a string outside ASCII");
+        parts.Add($"scripts' strings (VMAD): {N(truth.Count)} strings in {N(records)} records read through Mutagen's reader ({N(vmads)} VMAD in Data, at most {MostRecords} a plugin, {capped} plugins capped), the same {N(searched.Count)} the search finds, each one a run of bytes after a 2-byte length that reads as text; {N(offered)} records offered by their bytes for /(?s)./; {outsideRecords} records with a string outside ASCII, every one offered to check; {clock.Elapsed.TotalSeconds:F1} s");
 
         // ---- 1b. The other shared subrecords' plain texts (a planet's details, components' rig files and source
         // EditorIDs, object modifications' string properties ...), the same way: at most 300 records a plugin and kind
@@ -365,7 +365,7 @@ static class TextSearch
                     object rec;
                     try { rec = reader.Read(e.Key); read++; }
                     catch (RecordException x) { Check(false, $"{p.Name} entry {e.Key}: {x.Message}"); continue; }
-                    // check2 reads every stored text of these subrecords (a localized plugin's translated ones are string IDs)
+                    // check reads every stored text of these subrecords (a localized plugin's translated ones are string IDs)
                     var texts = RecordTexts.TextsAt(rec, e.SelectMany(f => f.Place.TextPaths).Distinct(StringComparer.Ordinal));
                     if (texts.Any(t => t.StringId == null && t.Text.Any(ch => ch > 0x7F)))
                     {
@@ -387,9 +387,9 @@ static class TextSearch
             var onlyM = truthOther.Except(searchedOther).ToList(); var onlyS = searchedOther.Except(truthOther).ToList();
             report.Add($"# Other shared subrecords' plain texts: Mutagen {truthOther.Count}, the search {searchedOther.Count}");
             report.AddRange(onlyM.Take(200).Select(x => "only Mutagen: " + x)); report.AddRange(onlyS.Take(200).Select(x => "only the search: " + x));
-            Check(highOffered == highOther, $"check2 offers {highOffered} of the {highOther} records whose shared subrecords hold a text outside ASCII");
+            Check(highOffered == highOther, $"check offers {highOffered} of the {highOther} records whose shared subrecords hold a text outside ASCII");
             Check(onlyM.Count == 0 && onlyS.Count == 0, $"other shared subrecords: {onlyM.Count} only in Mutagen's reading ({string.Join("; ", onlyM.Take(3))}), {onlyS.Count} only in the search ({string.Join("; ", onlyS.Take(3))})");
-            parts.Add($"other shared subrecords' plain texts: {N(truthOther.Count)} in {N(read)} records read through Mutagen's reader (at most {MostOfKind} a plugin and kind), the same {N(searchedOther.Count)} the search finds ({N(offeredOther)} records offered for /(?s)./); {highOther} records with a stored text outside ASCII there, every one offered to check2; {string.Join(", ", kinds.OrderByDescending(k => k.Value).Take(6).Select(k => $"{k.Key} {N(k.Value)}"))}; {clock.Elapsed.TotalSeconds:F1} s");
+            parts.Add($"other shared subrecords' plain texts: {N(truthOther.Count)} in {N(read)} records read through Mutagen's reader (at most {MostOfKind} a plugin and kind), the same {N(searchedOther.Count)} the search finds ({N(offeredOther)} records offered for /(?s)./); {highOther} records with a stored text outside ASCII there, every one offered to check; {string.Join(", ", kinds.OrderByDescending(k => k.Value).Take(6).Select(k => $"{k.Key} {N(k.Value)}"))}; {clock.Elapsed.TotalSeconds:F1} s");
         }
 
         // ---- 2. find's plain search, end to end
@@ -458,7 +458,7 @@ static class TextSearch
             }
             parts.Add("[^\\x00-\\x7F] over the stored text of the whole load order: " + string.Join("; ", cost));
         }
-        // check2's shared subrecords offered to Mutagen's reader: by a byte over 0x7F anywhere (before), by a run that
+        // check's shared subrecords offered to Mutagen's reader: by a byte over 0x7F anywhere (before), by a run that
         // could be a text holding one (now)
         foreach (bool old in new[] { true, false })
         {
@@ -469,8 +469,8 @@ static class TextSearch
                 var walked = RecordTexts.Walk(p, Searched(p.Segment!), schema, place => place.ByMutagen, (place, data) => old ? place.Shared != RecordTexts.SharedKind.Script && data.IndexOfAnyInRange((byte)0x80, (byte)0xFF) >= 0 : RecordTexts.CouldHoldOutsideAscii(place, data));
                 foreach (var f in walked.Found) { string k = $"{p.Segment!.SignatureOf(p.Segment[f.Entry])} {f.Place.Subrecord}{(f.Place.Within != null ? " in " + f.Place.Within : "")}"; where[k] = where.GetValueOrDefault(k) + 1; }
             }
-            if (!old) Check(where.Values.Sum() < 20000, $"check2 offers {where.Values.Sum()} shared subrecords to Mutagen's reader");
-            parts.Add($"check2's shared subrecords offered to Mutagen's reader, {(old ? "a byte over 0x7F anywhere (before)" : "a run that could be a text outside ASCII (now)")}: {N(where.Values.Sum())} ({string.Join(", ", where.OrderByDescending(w => w.Value).Take(5).Select(w => $"{w.Key} {N(w.Value)}"))}), walk {c4.Elapsed.TotalSeconds:F1} s");
+            if (!old) Check(where.Values.Sum() < 20000, $"check offers {where.Values.Sum()} shared subrecords to Mutagen's reader");
+            parts.Add($"check's shared subrecords offered to Mutagen's reader, {(old ? "a byte over 0x7F anywhere (before)" : "a run that could be a text outside ASCII (now)")}: {N(where.Values.Sum())} ({string.Join(", ", where.OrderByDescending(w => w.Value).Take(5).Select(w => $"{w.Key} {N(w.Value)}"))}), walk {c4.Elapsed.TotalSeconds:F1} s");
         }
         ctx.WriteReport("text-plain.txt", report);
         return string.Join("; ", parts);
@@ -575,7 +575,7 @@ static class TextSearch
             parts.Add($"^Jemison Mercantile$ over the whole load order (strings already read): {hitsWithout} texts in {msWithout / 1000:F2} s; with world data {hitsWith} ({string.Join(", ", markers)}) in {msWith / 1000:F2} s, {N(with - without)} more text fields");
         }
 
-        // check2's reads: the shared subrecords with a byte over 0x7F in the stored text of every plugin (Starfield.esm's
+        // check's reads: the shared subrecords with a byte over 0x7F in the stored text of every plugin (Starfield.esm's
         // fields that are never translated included), each record read through Mutagen's reader
         {
             var clock = Stopwatch.StartNew();
@@ -593,7 +593,7 @@ static class TextSearch
                 if (p.Name.Equals("Starfield.esm", StringComparison.OrdinalIgnoreCase)) starfield = $"Starfield.esm {N(c.Read)} records in {c.Ms / 1000:F1} s";
                 confirmed += c.Texts.Count(x => x.Raw!.Any(b => b > 0x7F));
             }
-            parts.Add($"check2's shared subrecords with a byte over 0x7F, whole load order: {N(offered)} in {N(records)} records read through Mutagen's reader ({notRead} not read), {confirmed} of them text outside ASCII, {clock.Elapsed.TotalSeconds:F1} s ({starfield}; {string.Join(", ", where.OrderByDescending(w => w.Value).Take(5).Select(w => $"{w.Key} {N(w.Value)}"))})");
+            parts.Add($"check's shared subrecords with a byte over 0x7F, whole load order: {N(offered)} in {N(records)} records read through Mutagen's reader ({notRead} not read), {confirmed} of them text outside ASCII, {clock.Elapsed.TotalSeconds:F1} s ({starfield}; {string.Join(", ", where.OrderByDescending(w => w.Value).Take(5).Select(w => $"{w.Key} {N(w.Value)}"))})");
         }
         return string.Join("; ", parts);
     }

@@ -382,7 +382,7 @@ public sealed class ArchiveStore
     /// <summary>
     /// How long the databases read whole stay in memory after the last view used one (S33e). Measured in a test
     /// service (notes\fix-s33efg.md): a worker that answered five ordinary calls held 200 to 315 MB; one
-    /// materials2 --texture and one --material took it to 836 to 848 MB: the 21 databases' contents are 125 MB of it,
+    /// materials --texture and one --material took it to 836 to 848 MB: the 21 databases' contents are 125 MB of it,
     /// about 25 MB other material lists, the rest the garbage collector's free space (a --texture allocates about
     /// 2.5 GB). Seven idle minutes later it held 198 MB. The next call that needs them reads them again (about 1 to
     /// 2 s for all 21).

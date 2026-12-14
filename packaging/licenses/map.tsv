@@ -1,0 +1,9 @@
+ini-parser-netstandard	MIT	ini-parser.LICENSE.txt
+K4os.Compression.LZ4*	MIT	K4os.Compression.LZ4.LICENSE.txt
+K4os.Hash.xxHash	MIT	K4os.Hash.xxHash.LICENSE.txt
+OneOf	MIT	OneOf.LICENSE.md
+StrongInject	MIT	StrongInject.LICENSE.txt
+System.Data.HashFunction.*	MIT	Data.HashFunction.LICENSE.txt
+TransparentValueObjects.Abstractions	MIT	TransparentValueObjects.LICENSE.txt
+Loqui	GPL-3.0	
+Noggog.CSharpExt	GPL-3.0	

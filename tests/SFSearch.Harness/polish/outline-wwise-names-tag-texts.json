@@ -99,7 +99,7 @@
     },
     {
       "n": 176,
-      "title": "A sound's event by its Wwise name and path: on the card and by wwise_name() and wwise_path() in query2 (GAPS S191)",
+      "title": "A sound's event by its Wwise name and path: on the card and by wwise_name() and wwise_path() in query (GAPS S191)",
       "before": "The Eon's equip sound was shown as {59A5EC16-836F-4D41-A2D7-FC1B91F934D7} alone; xEdit shows Play_WPN_Pistol_Eon_Equip_Up and the event's path in the Wwise project beside it. The names are in the sound banks' descriptions the game and mods ship (sound\\soundbanks\\*.json).",
       "form": {
         "calls": [

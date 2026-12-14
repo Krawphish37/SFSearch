@@ -6,7 +6,7 @@ SFSearch reads Starfield plugins (`.esm`, `.esp`) live and answers lookups, load
 ```powershell
 & "<SFSearch folder>\SFSearch\sfs.cmd" <verb> [arguments]
 ```
-The verbs are `find`, `record`, `describe`, `query2`, `refs2`, `compare`, `loadorder2`, `check2`, `saved`, and the reports `leveled2`, `dialogue2`, `sources2`, `archive2`, `assets2`, `materials2`, `scripts2`, `changes2`. `<verb> --help` shows a verb's options.
+The verbs are `find`, `record`, `describe`, `query`, `refs`, `compare`, `loadorder`, `check`, `saved`, and the reports `leveled`, `dialogue`, `sources`, `archive`, `assets`, `materials`, `scripts`, `changes`. `<verb> --help` shows a verb's options.
 
 **Before your first lookup, read `agent-docs/skills/sfsearch/SKILL.md`.** It says which tool answers which question and how to read an answer. Its `references/` folder has SQL (`sql.md`: read before writing a query), each tool in depth (`research.md`), and the new call for every old tool and command (`old-tools.md`).
 

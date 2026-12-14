@@ -1,7 +1,7 @@
 // profile --formids (GAPS S119): how the records' FormIDs are stored, by plugin and record type. Held against plugins
 // written here byte by byte (every stored form known: a master's record in each numbering, the own record in the full
 // index and the Small form, past the master list, the Medium form in a Small plugin, null and all ones), against
-// check2's own-FormID counts on a Small and a Medium official-size plugin (darkstarpatch_bublumi.esm, sfta04.esm), against
+// check's own-FormID counts on a Small and a Medium official-size plugin (darkstarpatch_bublumi.esm, sfta04.esm), against
 // profile --subrecords "*"'s link census (the same links), and over Data against C64's count of the FormIDs stored past
 // the master list (4,112 in 14 plugins; the Mutagen session's scratch tool, GetStoredFormIds).
 using System.Buffers.Binary;
@@ -111,9 +111,9 @@ static class ProfileFormIdsTests
         return "made plugin (3 masters, one per numbering): 7 headers and 9 links in their 15 forms, the 5 unusual places with their records; --type";
     }
 
-    /// <summary>A Small and a Medium plugin: their own forms as check2 counts them (its links from Mutagen's
+    /// <summary>A Small and a Medium plugin: their own forms as check counts them (its links from Mutagen's
     /// GetStoredFormIds, its headers from the file's bytes).</summary>
-    /// <remarks>check2 counts a navmesh info map's links apart (NAVI is left out of its own links). Its links come
+    /// <remarks>check counts a navmesh info map's links apart (NAVI is left out of its own links). Its links come
     /// through Mutagen, condition parameters included: sfta04.esm stores 125 own links in condition parameters (INFO 61,
     /// SCEN 28, QUST 9, PACK 9, LVLI 7, PERK 4, COBJ 3, CPTH 2, PCBN 2), which the census reads from the bytes since GAPS
     /// S156 (fix-j111-condition-links).</remarks>
@@ -133,8 +133,8 @@ static class ProfileFormIdsTests
             long navi = a.ByType.GetValueOrDefault("NAVI")?.Links[(int)own] ?? 0;
             long links = t.Links[(int)own] - navi;
             Check(hFull == f.Headers[0] && t.Headers[(int)own] == f.Headers[form] && lFull == f.Links[0] && links == f.Links[form] && a.Totals.Unusual == 0,
-                $"{plugin}: census headers {hFull} full / {t.Headers[(int)own]} {own}, links {lFull} / {t.Links[(int)own]} ({navi} NAVI), {a.Totals.Unusual} unusual; check2 headers {string.Join("/", f.Headers)}, links {string.Join("/", f.Links)}");
-            parts.Add($"{plugin}: own headers {N(hFull)} full index + {N(t.Headers[(int)own])} {(form == 1 ? "FE" : "FD")}, own links {N(lFull)} + {N(t.Links[(int)own])} ({N(navi)} in NAVI, which check2 counts apart), as check2 counts them; none unusual");
+                $"{plugin}: census headers {hFull} full / {t.Headers[(int)own]} {own}, links {lFull} / {t.Links[(int)own]} ({navi} NAVI), {a.Totals.Unusual} unusual; check headers {string.Join("/", f.Headers)}, links {string.Join("/", f.Links)}");
+            parts.Add($"{plugin}: own headers {N(hFull)} full index + {N(t.Headers[(int)own])} {(form == 1 ? "FE" : "FD")}, own links {N(lFull)} + {N(t.Links[(int)own])} ({N(navi)} in NAVI, which check counts apart), as check counts them; none unusual");
         }
         return string.Join("; ", parts);
     }

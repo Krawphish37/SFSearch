@@ -405,7 +405,7 @@ public sealed class ChangesAnswer : ReportAnswer
             }
             if (Refused.Count > 0)
             {
-                body.Rows.Add($"Refused by Mutagen ({N(Refused.Count)}): left out of queries and of the winners, as Mutagen's load order leaves them out; record and check2 still read them.");
+                body.Rows.Add($"Refused by Mutagen ({N(Refused.Count)}): left out of queries and of the winners, as Mutagen's load order leaves them out; record and check still read them.");
                 body.Rows.Add("| Plugin | Why |\n| :--- | :--- |");
                 foreach (var r in Refused) body.Rows.Add($"| {Cell(r.Plugin)} | {Cell(r.Why)} |");
             }
@@ -431,7 +431,7 @@ public sealed class ChangesAnswer : ReportAnswer
             }
             else if (NoRecordChanges != null) body.Rows.Add(NoRecordChanges);
             foreach (var r in AtRisk) body.Rows.Add($"At risk: {string.Join("; ", r.Why)}");
-            foreach (var r in Refused) body.Rows.Add($"Refused by Mutagen: left out of queries and of the winners (record and check2 still read it): {r.Why}");
+            foreach (var r in Refused) body.Rows.Add($"Refused by Mutagen: left out of queries and of the winners (record and check still read it): {r.Why}");
         }
         // Sizes are named in the order the answer prints them: "Light (Small)" the first time, "Light" after
         var sizes = new SizeWords();

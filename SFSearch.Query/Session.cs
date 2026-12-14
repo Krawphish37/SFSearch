@@ -262,7 +262,7 @@ public sealed partial class QueryEngine
         }
 
         /// <summary>
-        /// The load order an answer was read from, in numbers that agree with the game's and loadorder2's: the plugins
+        /// The load order an answer was read from, in numbers that agree with the game's and loadorder's: the plugins
         /// loaded, then how many were read and which loaded ones were left out and why (refused by Mutagen, C204), and the
         /// enabled ones that can't be loaded (a missing master, or a master that can't be loaded: Mutagen's load order
         /// drops them, xEdit doesn't load them).
@@ -294,7 +294,7 @@ public sealed partial class QueryEngine
                 // Mutagen refuses it (C204: one FormKey held twice), or a master of it: left out, as Mutagen's load order leaves it
                 : p.LeftOut;
             if (why != null && fail) throw new QueryException($"{p.Name} can't be read: {why}", p.Problems.MissingMasters.Count > 0 ? "put the master back, then run the query again"
-                : p.LeftOut != null ? "leave it out of the query; record (any view, raw included) and check2 still read it, to see what is wrong" : null);
+                : p.LeftOut != null ? "leave it out of the query; record (any view, raw included) and check still read it, to see what is wrong" : null);
             return why;
         }
 

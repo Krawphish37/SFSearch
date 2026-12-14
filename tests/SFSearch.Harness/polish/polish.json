@@ -131,26 +131,26 @@
     {
       "n": 6,
       "title": "One scheme of exit codes for every new verb",
-      "before": "A wrong field name was 2 in describe and record, 1 in query2; a plugin that isn't in Data was 1.",
+      "before": "A wrong field name was 2 in describe and record, 1 in query; a plugin that isn't in Data was 1.",
       "form": {
         "calls": [
           { "via": "cli", "args": [ "describe", "Weapon.BaseDamage" ] },
           { "via": "cli", "args": [ "record", "007751", "--plugin", "kgcdoom.esm", "--fields", "BaseDamage" ] },
-          { "via": "cli", "args": [ "query2", "kgcdoom.esm", "SELECT EditorID, BaseDamage FROM Weapon;" ] },
+          { "via": "cli", "args": [ "query", "kgcdoom.esm", "SELECT EditorID, BaseDamage FROM Weapon;" ] },
           { "via": "cli", "args": [ "find", "--type", "WEAP", "--in", "nosuch.esm" ] },
-          { "via": "cli", "args": [ "query2", "nosuch.esm", "SELECT 1;" ] },
-          { "via": "cli", "args": [ "query2", "kgcdoom.esm", "SELECT 1" ] },
+          { "via": "cli", "args": [ "query", "nosuch.esm", "SELECT 1;" ] },
+          { "via": "cli", "args": [ "query", "kgcdoom.esm", "SELECT 1" ] },
           { "via": "cli", "args": [ "saved", "run", "nope" ] },
-          { "via": "cli", "args": [ "refs2", "Eon", "--types", "Weapn" ] },
-          { "via": "cli", "args": [ "loadorder2", "plugin", "nope.esm" ] },
-          { "via": "cli", "args": [ "leveled2", "nope_list" ] },
+          { "via": "cli", "args": [ "refs", "Eon", "--types", "Weapn" ] },
+          { "via": "cli", "args": [ "loadorder", "plugin", "nope.esm" ] },
+          { "via": "cli", "args": [ "leveled", "nope_list" ] },
           { "via": "cli", "args": [ "compare", "sideways", "atom74.esm" ] },
           { "via": "cli", "args": [ "job", "j0-999999" ] },
-          { "via": "cli", "args": [ "check2", "darkstarpatch_crimsonx.esm" ] },
+          { "via": "cli", "args": [ "check", "darkstarpatch_crimsonx.esm" ] },
           { "via": "cli", "args": [ "compare", "records", "atom74.esm", "ccAtom74Mk2", "darkstarpatch_atom74.esm", "--expect", "AttackDamage" ] },
-          { "via": "cli", "args": [ "check2", "atom74.esm" ] },
+          { "via": "cli", "args": [ "check", "atom74.esm" ] },
           { "via": "cli", "args": [ "find", "zzzNoSuchRecordzzz" ] },
-          { "via": "cli", "args": [ "query2", "Starfield.esm", "SELECT EditorID, Json FROM Cell LIMIT 2;" ] }
+          { "via": "cli", "args": [ "query", "Starfield.esm", "SELECT EditorID, Json FROM Cell LIMIT 2;" ] }
         ],
         "pass_if": [
           {
@@ -204,18 +204,18 @@
     {
       "n": 8,
       "title": "Every table has its separator row",
-      "before": "loadorder2 changes, changes2, check2 --what assets, assets2, archive2 and scripts2 printed a header row only.",
+      "before": "loadorder changes, changes, check --what assets, assets, archive and scripts printed a header row only.",
       "form": {
         "calls": [
           { "tool": "sfs_loadorder", "params": { "view": "changes" } },
-          { "tool": "sfs_run", "params": { "args": [ "changes2", "atom74.esm" ] } },
+          { "tool": "sfs_run", "params": { "args": [ "changes", "atom74.esm" ] } },
           { "tool": "sfs_check", "params": { "plugin": "atom74.esm", "what": "assets" } },
-          { "tool": "sfs_run", "params": { "args": [ "assets2", "atom74.esm" ] } },
-          { "tool": "sfs_run", "params": { "args": [ "archive2", "atom74.esm" ] } },
-          { "tool": "sfs_run", "params": { "args": [ "archive2", "atom74.esm", "list", "*.mat", "--max-chars", "2000" ] } },
-          { "tool": "sfs_run", "params": { "args": [ "archive2", "all", "find", "atom74_barrel", "--max-chars", "2000" ] } },
-          { "tool": "sfs_run", "params": { "args": [ "materials2", "aa50_longwatch.esm" ] } },
-          { "tool": "sfs_run", "params": { "args": [ "materials2", "atom74.esm", "--detail", "--max-chars", "3000" ] } }
+          { "tool": "sfs_run", "params": { "args": [ "assets", "atom74.esm" ] } },
+          { "tool": "sfs_run", "params": { "args": [ "archive", "atom74.esm" ] } },
+          { "tool": "sfs_run", "params": { "args": [ "archive", "atom74.esm", "list", "*.mat", "--max-chars", "2000" ] } },
+          { "tool": "sfs_run", "params": { "args": [ "archive", "all", "find", "atom74_barrel", "--max-chars", "2000" ] } },
+          { "tool": "sfs_run", "params": { "args": [ "materials", "aa50_longwatch.esm" ] } },
+          { "tool": "sfs_run", "params": { "args": [ "materials", "atom74.esm", "--detail", "--max-chars", "3000" ] } }
         ],
         "pass_if": [
           {
@@ -246,7 +246,7 @@
     {
       "n": 9,
       "title": "One file, one size: every tool writes sizes with one function",
-      "before": "darkstarpatch_crimsonx.esm (53,235 bytes) was \"51 KB\" in some tools and \"52 KB\" in check2; a copy of atom74.esm was \"82.9 KB\" beside \"82 KB\".",
+      "before": "darkstarpatch_crimsonx.esm (53,235 bytes) was \"51 KB\" in some tools and \"52 KB\" in check; a copy of atom74.esm was \"82.9 KB\" beside \"82 KB\".",
       "form": {
         "fixtures": [
           { "copy": "{data}\\atom74.esm", "to": "atom74.esm" }
@@ -257,7 +257,7 @@
           { "tool": "sfs_check", "params": { "plugin": "darkstarpatch_crimsonx.esm" } },
           { "tool": "sfs_compare", "params": { "kind": "plugin_vs_masters", "a": "darkstarpatch_crimsonx.esm" } },
           { "tool": "sfs_compare", "params": { "kind": "plugins", "a": "atom74.esm", "b": "{fx}\\atom74.esm" } },
-          { "tool": "sfs_run", "params": { "args": [ "archive2", "atom74.esm" ] } }
+          { "tool": "sfs_run", "params": { "args": [ "archive", "atom74.esm" ] } }
         ],
         "pass_if": [
           {
@@ -281,13 +281,13 @@
     {
       "n": 10,
       "title": "The older-master warning has one wording, from ProblemNotes",
-      "before": "check2 said \"105 override(s) of a different type than their base: built for an older version of a master?\", the other tools the longer line with an example.",
+      "before": "check said \"105 override(s) of a different type than their base: built for an older version of a master?\", the other tools the longer line with an example.",
       "form": {
         "calls": [
           { "tool": "sfs_find", "params": { "type": "ARMO", "in": "darkstarpatch_crimsonx.esm", "limit": 2 } },
           { "tool": "sfs_check", "params": { "plugin": "darkstarpatch_crimsonx.esm" } },
           { "tool": "sfs_compare", "params": { "kind": "plugin_vs_masters", "a": "darkstarpatch_crimsonx.esm" } },
-          { "tool": "sfs_run", "params": { "args": [ "assets2", "darkstarpatch_crimsonx.esm" ] } },
+          { "tool": "sfs_run", "params": { "args": [ "assets", "darkstarpatch_crimsonx.esm" ] } },
           { "tool": "sfs_query", "params": { "plugins": "darkstarpatch_crimsonx.esm", "sql": "SELECT count(*) AS N FROM Forms" } }
         ],
         "pass_if": [
@@ -311,21 +311,21 @@
     {
       "n": 11,
       "title": "Every [cost] line says what was read, with no doubled word and no bare number",
-      "before": "\"read 317 of 317 records … read\", \"… material files read\", \"read atom74.esm read whole …\", and a scripts2 line ending in \", 2\".",
+      "before": "\"read 317 of 317 records … read\", \"… material files read\", \"read atom74.esm read whole …\", and a scripts line ending in \", 2\".",
       "form": {
         "calls": [
-          { "via": "cli", "args": [ "check2", "atom74.esm" ] },
-          { "via": "cli", "args": [ "check2", "atom74.esm", "--what", "assets" ] },
-          { "via": "cli", "args": [ "materials2", "atom74.esm" ] },
-          { "via": "cli", "args": [ "check2", "atom74.esm", "--what", "roundtrip" ] },
-          { "via": "cli", "args": [ "check2", "darkstarpatch_atom74.esm" ] },
-          { "via": "cli", "args": [ "sources2", "kgcdoom.esm", "--item", "kgcDoom_WEAP_SuperShotgun" ] },
-          { "via": "cli", "args": [ "sources2", "atom74.esm", "--scan" ] },
+          { "via": "cli", "args": [ "check", "atom74.esm" ] },
+          { "via": "cli", "args": [ "check", "atom74.esm", "--what", "assets" ] },
+          { "via": "cli", "args": [ "materials", "atom74.esm" ] },
+          { "via": "cli", "args": [ "check", "atom74.esm", "--what", "roundtrip" ] },
+          { "via": "cli", "args": [ "check", "darkstarpatch_atom74.esm" ] },
+          { "via": "cli", "args": [ "sources", "kgcdoom.esm", "--item", "kgcDoom_WEAP_SuperShotgun" ] },
+          { "via": "cli", "args": [ "sources", "atom74.esm", "--scan" ] },
           { "via": "cli", "args": [ "compare", "plugins", "atom74.esm", "darkstarpatch_atom74.esm" ] },
-          { "via": "cli", "args": [ "dialogue2", "kgcDoom_MQ01", "--max-chars", "2000" ] },
-          { "via": "cli", "args": [ "loadorder2", "changes" ] },
-          { "via": "cli", "args": [ "archive2", "atom74.esm" ] },
-          { "via": "cli", "args": [ "leveled2", "LL_Weapon_ccAtom74" ] }
+          { "via": "cli", "args": [ "dialogue", "kgcDoom_MQ01", "--max-chars", "2000" ] },
+          { "via": "cli", "args": [ "loadorder", "changes" ] },
+          { "via": "cli", "args": [ "archive", "atom74.esm" ] },
+          { "via": "cli", "args": [ "leveled", "LL_Weapon_ccAtom74" ] }
         ],
         "pass_if": [
           {
@@ -359,12 +359,12 @@
     },
     {
       "n": 12,
-      "title": "sources2's summary counts the verdicts the rows show",
+      "title": "sources's summary counts the verdicts the rows show",
       "before": "\"By verdict: Quest 1.\" where the row said \"Quest, World loot\".",
       "form": {
         "calls": [
-          { "tool": "sfs_run", "params": { "args": [ "sources2", "kgcdoom.esm", "--item", "kgcDoom_WEAP_SuperShotgun" ] } },
-          { "tool": "sfs_run", "params": { "args": [ "sources2", "kgcdoom.esm" ] } }
+          { "tool": "sfs_run", "params": { "args": [ "sources", "kgcdoom.esm", "--item", "kgcDoom_WEAP_SuperShotgun" ] } },
+          { "tool": "sfs_run", "params": { "args": [ "sources", "kgcdoom.esm" ] } }
         ],
         "pass_if": [
           {
@@ -523,11 +523,11 @@
     },
     {
       "n": 105,
-      "title": "changes2 says where it writes its history log, and status names it (fix-tools B12)",
-      "before": "The first changes2 wrote kept\\history into the home with no word.",
+      "title": "changes says where it writes its history log, and status names it (fix-tools B12)",
+      "before": "The first changes wrote kept\\history into the home with no word.",
       "form": {
         "calls": [
-          { "via": "powershell", "line": "$h = '{fx}\\histhome'; if (Test-Path $h) { Remove-Item -Recurse -Force $h }; New-Item -ItemType Directory -Force $h | Out-Null; $env:SFSEARCH_HOME = $h; & {exe} changes2; & {exe} status; Remove-Item -Recurse -Force $h" }
+          { "via": "powershell", "line": "$h = '{fx}\\histhome'; if (Test-Path $h) { Remove-Item -Recurse -Force $h }; New-Item -ItemType Directory -Force $h | Out-Null; $env:SFSEARCH_HOME = $h; & {exe} changes; & {exe} status; Remove-Item -Recurse -Force $h" }
         ],
         "pass_if": [
           {
@@ -542,12 +542,12 @@
     },
     {
       "n": 107,
-      "title": "refs and sources2 tell a leveled-list injector by its compiled code, whatever its name, and say how they found it (fix-j2-injectors, GAPS S27)",
-      "before": "SFTA03_MiscSupportQuestScript adds the Volk gun's list to an Astra reward list in its code (LL_Trackers.AddForm(LL_VolkGun, 1, 1)), but its name has no Inject or AddItemToLeveledList in it: refs named only the script and the property, and sources2 called the quest a plain script property.",
+      "title": "refs and sources tell a leveled-list injector by its compiled code, whatever its name, and say how they found it (fix-j2-injectors, GAPS S27)",
+      "before": "SFTA03_MiscSupportQuestScript adds the Volk gun's list to an Astra reward list in its code (LL_Trackers.AddForm(LL_VolkGun, 1, 1)), but its name has no Inject or AddItemToLeveledList in it: refs named only the script and the property, and sources called the quest a plain script property.",
       "form": {
         "calls": [
           { "tool": "sfs_refs", "params": { "record": "LL_SFTA03_Astra_VolkGun" } },
-          { "via": "cli", "args": ["sources2", "sfta03.esm", "--item", "LL_SFTA03_Astra_VolkGun", "--types", "LVLI", "--only"] }
+          { "via": "cli", "args": ["sources", "sfta03.esm", "--item", "LL_SFTA03_Astra_VolkGun", "--types", "LVLI", "--only"] }
         ],
         "pass_if": [
           {

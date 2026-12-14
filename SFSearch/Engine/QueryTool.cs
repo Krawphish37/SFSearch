@@ -13,17 +13,16 @@ using SFSearch.Service;
 namespace SFSearch.Engine
 {
     /// <summary>
-    /// query (tool sfs_query, command-line verb query2): SQL over typed views, read live through the SQL layer
+    /// query (tool sfs_query, command-line verb query): SQL over typed views, read live through the SQL layer
     /// (SFSearch.Query). No database is kept: the record types a query names are read on the spot into scratch tables
     /// under scratch\query, which the service empties at every start.
-    /// On the command line the verb is query2: the plain name Query was the older command (removed in 2.0), and
-    /// answers with a pointer here, so an old script's SQL over the old tables isn't run against the typed views.
+    /// From 2.0 to 2.6.0 the verb was written query2 (Query was the older command, removed in 2.0); query2 still runs it.
     /// (design\agent-first\ARCHITECTURE.md sections 7 and 8; milestone M8.)
     /// </summary>
     public static class QueryTool
     {
         public const string Help = """
-            query2 [<plugins>] "<sql>;" [--plugins <plugin,...>] [--scope plugins|winners|versions] [--rows N] [--cursor C]
+            query [<plugins>] "<sql>;" [--plugins <plugin,...>] [--scope plugins|winners|versions] [--rows N] [--cursor C]
                    [--language <language>] [--max-chars N] [--allow-heavy | --allow-heavy=save-index] [--file query.sql | --stdin] [--json]
               SQL over typed views, read live from the plugin files. No database is read or built.
 
@@ -34,7 +33,7 @@ namespace SFSearch.Engine
                          a set: @official (the game's own plugins and Bethesda's Creations), @loaded (every plugin the
                          load order enables), @all (every plugin in Data), @winners (the winners scope); or the path of
                          one plugin file elsewhere. A set's plugin that can't be read is left out, with a note.
-                         (The first word may name them too: query2 @official "SELECT ...;")
+                         (The first word may name them too: query @official "SELECT ...;")
               --scope    plugins   (default when plugins are named) each plugin named, as it is; a Plugin column tells them apart
                          winners   (default with no plugin) for each record, the version the game uses
                          versions  every copy in every loaded plugin, with LoadOrder and IsWinner
@@ -62,7 +61,7 @@ namespace SFSearch.Engine
         static readonly string[] Known = { "sql", "plugins", "scope", "rows", "cursor", "language", "max_chars", "allow_heavy" };
         public static readonly VerbSpec Spec = new()
         {
-            Verb = "query2", Positional = new[] { "sql" }, Options = new[] { "plugins", "scope", "rows", "cursor", "language", "max_chars", "file" }, Flags = new[] { "allow_heavy", "stdin" },
+            Verb = "query", Positional = new[] { "sql" }, Options = new[] { "plugins", "scope", "rows", "cursor", "language", "max_chars", "file" }, Flags = new[] { "allow_heavy", "stdin" },
             Aliases = new(StringComparer.OrdinalIgnoreCase) { ["lang"] = "language", ["plugin"] = "plugins", ["in"] = "plugins" },
         };
 
@@ -81,7 +80,7 @@ namespace SFSearch.Engine
         {
             if (args.Count == 0 || args.Any(x => x is "--help" or "-h" or "/?")) { Console.WriteLine(Help); return; }
             var answer = new EngineAnswer();
-            // The first word may name the plugins, as the older Query took them: query2 kgcdoom.esm "SELECT ...;"
+            // The first word may name the plugins, as the older Query took them: query kgcdoom.esm "SELECT ...;"
             string? first = null;
             if (args.Count >= 2 && !args[0].StartsWith("--", StringComparison.Ordinal) && LooksLikePlugins(args[0]) && !args.Any(x => x.Equals("--plugins", StringComparison.OrdinalIgnoreCase) || x.Equals("--plugin", StringComparison.OrdinalIgnoreCase)))
             {
@@ -95,7 +94,7 @@ namespace SFSearch.Engine
                 var a = new ToolArgs(given);
                 string? sql = a.Text("sql");
                 string? file = a.Text("file");
-                if (file != null && sql != null) answer.Fail("query2 got SQL on the command line and --file", "give one of them", 2);
+                if (file != null && sql != null) answer.Fail("query got SQL on the command line and --file", "give one of them", 2);
                 else if (file != null)
                 {
                     string path = Home.UserPath(file);
@@ -104,7 +103,7 @@ namespace SFSearch.Engine
                 }
                 else if (a.Flag("stdin")) sql = Console.In.ReadToEnd();
                 else if (sql != null && first == null && LooksLikePlugins(sql.Trim()))
-                    answer.Fail($"query2 got the plugin {sql.Trim()} and no SQL", "write the SQL after it, in quotes and ended with ';': query2 kgcdoom.esm \"SELECT EditorID FROM Weapon ORDER BY 1;\" (or pass it with --file or --stdin)", 2);
+                    answer.Fail($"query got the plugin {sql.Trim()} and no SQL", "write the SQL after it, in quotes and ended with ';': query kgcdoom.esm \"SELECT EditorID FROM Weapon ORDER BY 1;\" (or pass it with --file or --stdin)", 2);
                 else if (sql != null && !sql.TrimEnd().EndsWith(';'))
                 {
                     // Trap 10: cmd.exe cuts a command at a line break, so SQL typed over several lines arrives as its first line
@@ -117,18 +116,18 @@ namespace SFSearch.Engine
             answer.Emit();
         }
 
-        /// <summary>Plugin names, patterns or sets (@official) and nothing else: the first word of query2 may name them.</summary>
+        /// <summary>Plugin names, patterns or sets (@official) and nothing else: the first word of query may name them.</summary>
         static bool LooksLikePlugins(string text) => PluginSets.LooksLikePlugins(text);
 
         static void Guarded(ToolArgs a, EngineAnswer answer, string? sql)
         {
             try { Run(a, answer, sql); }
             catch (QueryException e) { var (what, fix) = EngineLibs.ErrorParts(e.Message, e.Fix, "check the SQL; describe <type> lists a type's fields"); answer.Fail(what, fix, 1); }
-            catch (RecordException e) { answer.Fail(e.Message.Split('\n')[0], "ask again; loadorder2 problems lists what is wrong with a plugin"); }
+            catch (RecordException e) { answer.Fail(e.Message.Split('\n')[0], "ask again; loadorder problems lists what is wrong with a plugin"); }
             catch (FileNotFoundException e) { answer.Fail(e.Message.Split('\n')[0], "set the Data folder with SetData, or the SFSEARCH_DATA environment variable"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException)
             {
-                answer.Fail($"the query couldn't be run ({e.Message.Split('\n')[0].TrimEnd('.')})", "ask again; if it stays, loadorder2 problems shows which plugin is at fault");
+                answer.Fail($"the query couldn't be run ({e.Message.Split('\n')[0].TrimEnd('.')})", "ask again; if it stays, loadorder problems shows which plugin is at fault");
             }
             finally
             {
@@ -205,12 +204,12 @@ namespace SFSearch.Engine
                     if (pick.Kind is PluginPickKind.Set or PluginPickKind.Pattern && ProblemNotes.Blocking(pick.Plugin) is { } blocked)
                     { answer.Problem($"{blocked.What}. It was left out of {pick.Item}."); unreadable.Add(pick.Plugin.Name); continue; }
                     // So is one Mutagen refuses, or whose master it refuses (C204): the query leaves such a plugin out of the
-                    // load-order scopes, and named by a set it failed the whole answer (query2 @loaded with MissionsGalore.esm)
+                    // load-order scopes, and named by a set it failed the whole answer (query @loaded with MissionsGalore.esm)
                     if (pick.Kind is PluginPickKind.Set or PluginPickKind.Pattern && pick.Plugin.LeftOut is { } leftOut)
                     { answer.Problem($"{pick.Plugin.Name}: {leftOut.TrimEnd('.')}. It was left out of {pick.Item}."); unreadable.Add(pick.Plugin.Name); continue; }
                     picked.Add((ix, pick.Plugin, false));
                 }
-                if (picked.Count == 0) { answer.Fail($"no plugin {string.Join(", ", naming.Items)} names can be read ({string.Join(", ", unreadable)})", "loadorder2 problems says what is wrong with each", 2); return null; }
+                if (picked.Count == 0) { answer.Fail($"no plugin {string.Join(", ", naming.Items)} names can be read ({string.Join(", ", unreadable)})", "loadorder problems says what is wrong with each", 2); return null; }
                 if (naming.NamesASet) t.Shown = naming.Shown(picked.Select(p => p.Plugin.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
                 var byPath = picked.Where(p => p.ByPath).ToList();
                 if (byPath.Count > 1) { answer.Fail($"{byPath.Count} plugin files outside Data were named ({string.Join(", ", byPath.Select(p => p.Plugin.Path))})", "a file outside Data is read alone, or beside its own masters: ask about one at a time", 2); return null; }
@@ -235,7 +234,7 @@ namespace SFSearch.Engine
 
         static void Run(ToolArgs a, EngineAnswer answer, string? sql)
         {
-            if (string.IsNullOrWhiteSpace(sql)) { answer.Fail("query got no SQL", "pass the SQL as sql (command line: query2 \"SELECT ...;\" --plugins x.esm, or --file, or --stdin)", 2); return; }
+            if (string.IsNullOrWhiteSpace(sql)) { answer.Fail("query got no SQL", "pass the SQL as sql (command line: query \"SELECT ...;\" --plugins x.esm, or --file, or --stdin)", 2); return; }
             int rows = a.Int("rows") ?? 40, maxChars = a.Int("max_chars") ?? RecordTool.DefaultChars;
             if (a.Text("rows") != null && (a.Int("rows") == null || rows < 1 || rows > 100000)) { answer.Fail($"rows takes a number from 1 to 100,000, not '{a.Text("rows")}'", "give the rows a page, e.g. rows 200", 2); return; }
             if (maxChars < RecordTool.LeastChars) maxChars = RecordTool.LeastChars;

@@ -10,8 +10,8 @@ using SFSearch.Records;
 namespace SFSearch.Engine
 {
     /// <summary>
-    /// loadorder (tool sfs_loadorder; on the command line loadorder2: the plain name LoadOrder was the older command,
-    /// removed in 2.0, and answers with a pointer here): the load order with runtime slots, one plugin's masters, types and room for new records, and every
+    /// loadorder (tool sfs_loadorder, command-line verb loadorder; written loadorder2 from 2.0 to 2.6.0, which still
+    /// runs it): the load order with runtime slots, one plugin's masters, types and room for new records, and every
     /// problem the header index found. It reads the header index only.
     /// (design\agent-first\ARCHITECTURE.md sections 5 to 7; milestone M5, first half.)
     /// </summary>
@@ -20,7 +20,7 @@ namespace SFSearch.Engine
         public const int DefaultLimit = 40, MostLimit = 2000;
 
         public const string Help = """
-            loadorder2 [order | plugin <plugin> | problems [<plugin>] | changes [<plugin>]] [--all] [--since <day>] [--limit N] [--cursor C]
+            loadorder [order | plugin <plugin> | problems [<plugin>] | changes [<plugin>]] [--all] [--since <day>] [--limit N] [--cursor C]
               (the load-order tool, sfs_loadorder. The older LoadOrder command was removed in 2.0.)
 
               order      the load order: position, loaded, runtime slot (0A, FD:03, FE:09A), plugin, size (Full, Medium, Light (Small)),
@@ -37,7 +37,7 @@ namespace SFSearch.Engine
                          log under kept\history in the SFSearch home) and reports nothing.
               --limit    rows per answer (default 40). The answer's [more] line gives the cursor for the next rows.
 
-              A plugin's name alone means "plugin": loadorder2 darkstar.esm
+              A plugin's name alone means "plugin": loadorder darkstar.esm
               The load order is Starfield's own plugins.txt (in your Windows user's AppData), or the one "pluginsTxt" in
               sfsearch.json (or SFSEARCH_PLUGINS_TXT) names: 'sfs.cmd Service config' shows which.
               Exit code: 0 answered; 2 an error (one line, Error: ... Fix: ...).
@@ -73,7 +73,7 @@ namespace SFSearch.Engine
             if (limit != null && !int.TryParse(limit, NumberStyles.Integer, CultureInfo.InvariantCulture, out ask.Limit))
                 answer.Fail($"--limit takes a number, not '{limit}'", "give the number of rows, e.g. --limit 100", 2);
             else if (stray.Count > 0)
-                answer.Fail($"loadorder2 has no option {string.Join(", ", stray)}", "its options are --all, --since, --limit and --cursor (loadorder2 --help shows them)", 2);
+                answer.Fail($"loadorder has no option {string.Join(", ", stray)}", "its options are --all, --since, --limit and --cursor (loadorder --help shows them)", 2);
             else
             {
                 if (args.Count > 0 && args[0].ToLowerInvariant() is "order" or "plugin" or "problems" or "changes") { ask.View = args[0].ToLowerInvariant(); args.RemoveAt(0); }
@@ -299,7 +299,7 @@ namespace SFSearch.Engine
                 with++;
                 void Row(string problem, string examples = "") => rows.Add($"| {p.Name} | {problem} | {examples.Replace("|", "\\|")} |");
                 if (pr.ReadError != null) Row("can't be read", pr.ReadError);
-                if (pr.Refused != null) Row("refused by Mutagen: left out of queries and of the winners (record and check2 still read it)", pr.Refused);
+                if (pr.Refused != null) Row("refused by Mutagen: left out of queries and of the winners (record and check still read it)", pr.Refused);
                 if (pr.MasterRefused != null) Row($"its master {pr.MasterRefused} is refused by Mutagen: left out of queries and of the winners");
                 if (pr.MasterUnreadable != null) Row($"can't be loaded: its master {pr.MasterUnreadable} can't be (a master of it isn't in Data); left out of queries and of the winners");
                 if (pr.MissingMasters.Count > 0) Row($"{(p.Order.Enabled ? "can't be loaded: " : "")}missing master(s): {string.Join(", ", pr.MissingMasters)}", $"{N(pr.Unresolved)} of its {N(p.Segment?.Count ?? 0)} records have a FormID that can't be read without {(pr.MissingMasters.Count == 1 ? "it" : "them")}");
@@ -341,7 +341,7 @@ namespace SFSearch.Engine
             answer.Source(eng.LoadOrderSource());
             answer.Source(ask.Plugin == null ? eng.AllSource() : EngineIndex.Source(plugins.First()));
             // What is wrong now is here; what went wrong since a patch was built is in the changes view
-            answer.Note("Patches at risk because a master changed size (Full, Medium, Light) after they were built are in the changes view: sfs_loadorder view \"changes\" (command line: loadorder2 changes). It compares with the history log, so its first call only begins that log.");
+            answer.Note("Patches at risk because a master changed size (Full, Medium, Light) after they were built are in the changes view: sfs_loadorder view \"changes\" (command line: loadorder changes). It compares with the history log, so its first call only begins that log.");
             if (rows.Count == 0)
             {
                 answer.Line(ask.Plugin == null

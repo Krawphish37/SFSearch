@@ -50,15 +50,15 @@ namespace SFSearch.Service
         public int HeavySpareMB { get; set; } = 4096;
         public int HeavyJobTimeoutMinutes { get; set; } = 30;
         /// <summary>
-        /// The service looks for changed plugins by itself, for changes2's history: at its start and at every idle check
-        /// of the header index (<see cref="PluginCheckSeconds"/>). False: only changes2 looks. (2026-11-13, fix S11. The
+        /// The service looks for changed plugins by itself, for changes's history: at its start and at every idle check
+        /// of the header index (<see cref="PluginCheckSeconds"/>). False: only changes looks. (2026-11-13, fix S11. The
         /// environment override SFSEARCH_HISTORY=0 went in J37: a test home sets this in its sfsearch.json.)
         /// </summary>
         public bool HistoryLook { get; set; } = true;
         /// <summary>
         /// While no command has come for a while, the service checks every plugin's quick stamp this often (seconds), so a
         /// plugin added, removed or changed in Data is in the header index and the link index before the next command
-        /// needs it, and changes2's history dates the change by that look. 600 (10 minutes) by default; 10 to 86,400.
+        /// needs it, and changes's history dates the change by that look. 600 (10 minutes) by default; 10 to 86,400.
         /// (J37, 2026-11-15: it was fixed at 10 minutes; only a test switch could change it.)
         /// </summary>
         public int PluginCheckSeconds { get; set; } = DefaultPluginCheckSeconds;
@@ -142,7 +142,7 @@ namespace SFSearch.Service
         };
         /// <summary>plugins.txt to read the load order from; empty = Starfield's own (in the current Windows user's AppData).</summary>
         public string? PluginsTxt { get; set; }
-        /// <summary>Champollion.exe (Papyrus decompiler) for scripts2; empty = look for it by itself.</summary>
+        /// <summary>Champollion.exe (Papyrus decompiler) for scripts; empty = look for it by itself.</summary>
         public string? Champollion { get; set; }
 
         public static string PathFor(string home) => System.IO.Path.Combine(home, "sfsearch.json");

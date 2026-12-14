@@ -3,8 +3,8 @@
   "cases": [
     {
       "n": 173,
-      "title": "query2 over @loaded answers when the load order holds a plugin Mutagen refuses: the plugin is left out and the notes say so",
-      "before": "query2 @loaded \"SELECT count(*) FROM Weapon;\" answered \"Error: MissionsGalore.esm can't be read: Mutagen refuses it\" (its records share FormKeys, C204), where @winners left the plugin out. A set left out a plugin with a read error or a missing master, but not a refused one.",
+      "title": "query over @loaded answers when the load order holds a plugin Mutagen refuses: the plugin is left out and the notes say so",
+      "before": "query @loaded \"SELECT count(*) FROM Weapon;\" answered \"Error: MissionsGalore.esm can't be read: Mutagen refuses it\" (its records share FormKeys, C204), where @winners left the plugin out. A set left out a plugin with a read error or a missing master, but not a refused one.",
       "form": {
         "calls": [
           {
@@ -42,7 +42,7 @@
     },
     {
       "n": 174,
-      "title": "a sound reference's GUID in the form Wwise and xEdit show: first on the card, and by wwise() in query2 (Mutagen register C5)",
+      "title": "a sound reference's GUID in the form Wwise and xEdit show: first on the card, and by wwise() in query (Mutagen register C5)",
       "before": "Eon's equip sound read 836f4d41-ec16-59a5-d734-f9911bfcd7a2, the same 16 bytes as .NET prints them; xEdit and Wwise show {59A5EC16-836F-4D41-A2D7-FC1B91F934D7} (Play_WPN_Pistol_Eon_Equip_Up), so a GUID taken from SFSearch didn't find the event. Held to xEdit by the user on Eon, Cutter and Grendel, six of six.",
       "form": {
         "calls": [

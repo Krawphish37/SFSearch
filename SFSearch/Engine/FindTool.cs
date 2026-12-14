@@ -141,7 +141,7 @@ namespace SFSearch.Engine
             catch (FileNotFoundException e) { answer.Fail(e.Message.Split('\n')[0], "set the Data folder with SetData, or the SFSEARCH_DATA environment variable"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
             {
-                answer.Fail($"the header index couldn't be brought up to date ({e.Message.TrimEnd('.')})", "ask again; if it stays, run loadorder2 problems to see which plugin is at fault");
+                answer.Fail($"the header index couldn't be brought up to date ({e.Message.TrimEnd('.')})", "ask again; if it stays, run loadorder problems to see which plugin is at fault");
             }
         }
 
@@ -208,7 +208,7 @@ namespace SFSearch.Engine
                     if (!one.Value.ByPath) { if (seen.Add(one.Value.Plugin.Name)) scope.Plugins.Add(new Scoped { Ix = main, P = one.Value.Plugin, Shown = one.Value.Plugin.Name }); continue; }
                     if (seen.Add(one.Value.Plugin.Path)) scope.Plugins.Add(new Scoped { Ix = one.Value.Ix, P = one.Value.Plugin, ByPath = true, Shown = one.Value.Plugin.Name });
                 }
-                if (scope.Plugins.Count == 0) { answer.Fail(naming.Items.Count > 0 ? $"no plugin {string.Join(", ", naming.Items)} names can be read" : "--in names no plugin", naming.Items.Count > 0 ? "loadorder2 problems says what is wrong with each" : "name one or more plugins, separated by commas", 2); return null; }
+                if (scope.Plugins.Count == 0) { answer.Fail(naming.Items.Count > 0 ? $"no plugin {string.Join(", ", naming.Items)} names can be read" : "--in names no plugin", naming.Items.Count > 0 ? "loadorder problems says what is wrong with each" : "name one or more plugins, separated by commas", 2); return null; }
                 if (naming.NamesASet) scope.Named = naming.Shown(scope.Plugins.Select(s => s.Shown).ToList());
                 // Plugins of the load order first, in its order; files outside Data last
                 scope.Plugins = scope.Plugins.OrderBy(s => s.ByPath ? 1 : 0).ThenBy(s => s.ByPath ? 0 : EngineIndex.Rank(s.P)).ToList();
@@ -931,7 +931,7 @@ namespace SFSearch.Engine
                     // The engine's own forms (Starfield.esm below 000800: 000014 is the player's reference, 000007 the player):
                     // in no plugin file, so there is no record, but records link to them
                     if (t.LocalId < 0x800 && candidates.Count == 0)
-                        nothing += $". {t.LocalId:X6}:Starfield.esm is one of the forms built into the game{(t.LocalId == 0x14 ? " (PlayerRef, the player's reference)" : t.LocalId == 0x7 ? " (Player)" : "")}: the engine's own forms (Starfield.esm IDs below 000800) are in no plugin file, so there is no record to show; refs2 {t.LocalId:X6}:Starfield.esm lists the records that link to it";
+                        nothing += $". {t.LocalId:X6}:Starfield.esm is one of the forms built into the game{(t.LocalId == 0x14 ? " (PlayerRef, the player's reference)" : t.LocalId == 0x7 ? " (Player)" : "")}: the engine's own forms (Starfield.esm IDs below 000800) are in no plugin file, so there is no record to show; refs {t.LocalId:X6}:Starfield.esm lists the records that link to it";
                     if (t.AlsoEditorId) nothing += $", and no EditorID is \"{t.Text}\"";
                     break;
                 case Kind.Runtime:
@@ -965,7 +965,7 @@ namespace SFSearch.Engine
                             string top = seg != null && seg.FirstUnresolved > seg.FirstOwn ? $", its own IDs go up to {seg[seg.FirstUnresolved - 1].LocalId:X6}" : "";
                             nothing = $"no plugin holds {t.LocalId:X6}:{owner?.Name ?? t.Plugin} ({owner?.Name ?? t.Plugin} has {seg?.Count ?? 0:N0} records{top})";
                             if (t.LocalId < 0x800 && (owner?.Name ?? t.Plugin).Equals("Starfield.esm", StringComparison.OrdinalIgnoreCase))
-                                nothing = $"{t.LocalId:X6}:Starfield.esm is one of the forms built into the game{(t.LocalId == 0x14 ? " (PlayerRef, the player's reference)" : t.LocalId == 0x7 ? " (Player)" : "")}: the engine's own forms (Starfield.esm IDs below 000800) are in no plugin file, so there is no record to show; refs2 {t.LocalId:X6}:Starfield.esm lists the records that link to it";
+                                nothing = $"{t.LocalId:X6}:Starfield.esm is one of the forms built into the game{(t.LocalId == 0x14 ? " (PlayerRef, the player's reference)" : t.LocalId == 0x7 ? " (Player)" : "")}: the engine's own forms (Starfield.esm IDs below 000800) are in no plugin file, so there is no record to show; refs {t.LocalId:X6}:Starfield.esm lists the records that link to it";
                         }
                         break;
                     }

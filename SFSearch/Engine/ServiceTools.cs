@@ -22,7 +22,7 @@ namespace SFSearch.Engine
             var a = new ToolArgs(args);
             if (a.Unknown("args", "allow_heavy") is { Count: > 0 } wrong)
             {
-                JobContext.Fail($"run has no argument named {string.Join(", ", wrong.Select(w => "'" + w + "'"))}", "its one argument is args: the command line as a list, one item per word ([\"leveled2\", \"0032EE:Starfield.esm\", \"--depth\", \"4\"]), or as one text. args [\"help\"] lists the verbs", 2);
+                JobContext.Fail($"run has no argument named {string.Join(", ", wrong.Select(w => "'" + w + "'"))}", "its one argument is args: the command line as a list, one item per word ([\"leveled\", \"0032EE:Starfield.esm\", \"--depth\", \"4\"]), or as one text. args [\"help\"] lists the verbs", 2);
                 return;
             }
             List<string> words;
@@ -33,7 +33,7 @@ namespace SFSearch.Engine
             if (words.Count == 0 || words[0].Equals("help", StringComparison.OrdinalIgnoreCase)) { Console.Write(EngineCommands.HelpText()); return; }
             // A verb answers in parts, as a tool does; an add-on's text is the answer and what it wrote beside it the notes
             EngineAnswer.ToolMode = true;
-            if (EngineCommands.Verbs.Any(v => v.Verb == words[0]) || words[0].StartsWith("__", StringComparison.Ordinal)) { Program.Main(words.ToArray()); return; }
+            if (EngineCommands.Verbs.Any(v => v.Verb == EngineCommands.VerbName(words[0])) || words[0].StartsWith("__", StringComparison.Ordinal)) { Program.Main(words.ToArray()); return; }
             // Anything else is an add-on's command, a retired older command's name (it answers with the verb to use), or
             // Service, SetData, Version, Extensions. A name that is none of them gets the one line with its fix.
             var shown = Console.Out;
@@ -44,7 +44,7 @@ namespace SFSearch.Engine
             string said = captured.ToString();
             if (said.StartsWith("Unknown command '", StringComparison.Ordinal) && said.TrimEnd().IndexOf('\n') < 0)
             {
-                var near = SFSearch.SchemaGen.NearNames.Pick(words[0], EngineCommands.Verbs.Select(v => v.Verb), v => new[] { v, v.TrimEnd('2') }, 3, always: false);
+                var near = SFSearch.SchemaGen.NearNames.Pick(words[0], EngineCommands.Verbs.Select(v => v.Verb), v => new[] { v }, 3, always: false);
                 JobContext.Fail($"there is no verb or command named '{words[0]}'",
                     (near.Count > 0 ? SFSearch.SchemaGen.NearNames.Fix(near) + ". " : "") + "args [\"help\"] lists the verbs; an add-on's command runs by its own name", 2);
             }
@@ -111,7 +111,7 @@ namespace SFSearch.Engine
                 var eng = EngineIndex.Get();
                 var v = eng.Check();
                 var ix = eng.Index;
-                answer.Line($"Header index: complete. {ix.Plugins.Count:N0} plugins in Data ({ix.LoadOrderEntries.Count(e => e.Enabled):N0} loaded), {ix.TotalRecords:N0} records, {Mb(ix.TotalSegmentBytes)} of segments; checked against the files in {v.Ms:N0} ms. {ix.Plugins.Count(p => p.Problems.Any):N0} plugin(s) have problems (loadorder2 problems lists them).");
+                answer.Line($"Header index: complete. {ix.Plugins.Count:N0} plugins in Data ({ix.LoadOrderEntries.Count(e => e.Enabled):N0} loaded), {ix.TotalRecords:N0} records, {Mb(ix.TotalSegmentBytes)} of segments; checked against the files in {v.Ms:N0} ms. {ix.Plugins.Count(p => p.Problems.Any):N0} plugin(s) have problems (loadorder problems lists them).");
                 var (have, could, links, bytes, names) = EngineLinks.Totals(ix);
                 string linksLine = have >= could
                     ? $"Link index: complete. {have:N0} of {could:N0} plugins have a link file: {links:N0} links, {names:N0} in-game names, {Mb(bytes)}."
@@ -135,12 +135,12 @@ namespace SFSearch.Engine
                 var (keptBytes, keptFiles) = EngineLibs.FolderSize(EngineLibs.KeptRoot);
                 answer.Line(keptFiles == 0 ? $"Kept files: none yet ({EngineLibs.KeptRoot} holds decompiled scripts and the history log once a report makes them)."
                     : $"Kept files: {EngineLibs.KeptRoot}, {Mb(keptBytes)} in {keptFiles:N0} file(s) (decompiled scripts, the history log). They outlive a service start, and can be deleted.");
-                // The history log is written by changes2, loadorder's view changes and the service's own looks (fix S11): status names it
+                // The history log is written by changes, loadorder's view changes and the service's own looks (fix S11): status names it
                 string history = Path.Combine(EngineLibs.KeptRoot, "history");
                 var (historyBytes, historyFiles) = EngineLibs.FolderSize(history);
                 var lastLook = Directory.Exists(history) ? Directory.GetDirectories(history).Select(SFSearch.Reports.HistoryLook.Read).Where(l => l != null).OrderByDescending(l => l!.Seen).FirstOrDefault() : null;
                 var cfg = ServiceConfig.Load(Home.Dir);
-                string looks = cfg.HistoryLook ? $"the service looks by itself at its start and {ServiceConfig.EveryText(cfg.PluginCheckSeconds)} while idle (pluginCheckSeconds); changes2 looks when asked" : "only changes2 looks (historyLook is off)";
+                string looks = cfg.HistoryLook ? $"the service looks by itself at its start and {ServiceConfig.EveryText(cfg.PluginCheckSeconds)} while idle (pluginCheckSeconds); changes looks when asked" : "only changes looks (historyLook is off)";
                 answer.Line(historyFiles == 0 ? $"History log: none yet. The first look writes one under {history} ({looks}): one line per plugin copy seen and a list of its FormKeys, no record contents."
                     : $"History log: {history}, {Mb(historyBytes)} in {historyFiles:N0} file(s) (one line per plugin copy seen and a list of its FormKeys, no record contents); {looks}.{(lastLook != null ? $" The last look: {lastLook.Seen:yyyy-MM-dd HH:mm:ss}, by {lastLook.ByWords}." : "")} Deleting it only forgets the history.");
                 // The names of the plugins this program holds open. Their number is the one the service's line gives

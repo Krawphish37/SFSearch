@@ -11,7 +11,7 @@ namespace SFSearch.ServiceTest;
 /// through `start /affinity FF`; the workers inherit it), workerGarbageCollector left at auto. Checks:
 ///   1. Service config says the workers run server and a command without the service workstation;
 ///   2. with workerGarbageCollector "server" (so that the check holds whatever auto picks), every cell of Starfield.esm
-///      (`query2 ... FROM Cell ...`) finishes on a server worker: the coordinator stops a command above 1.5 GB, and a
+///      (`query ... FROM Cell ...`) finishes on a server worker: the coordinator stops a command above 1.5 GB, and a
 ///      worker holds its heap under that (J57). Before J57 such a worker was stopped in 4 to 7 s (1.56 to 1.77 GB).
 /// About 2 to 3 minutes (the first start makes the header and link index of the Data folder). Run it through heavy.sh.
 /// Stops its service at the end.
@@ -57,7 +57,7 @@ public static partial class T
             var who = await Call(Cmd("status"));
             if (!OpenIn(who.Out, "the worker that answered this", "server")) { Check("smallgc: the workers run the server collector", false, Line(who.Out, "Open in")); return; }
             var cells = Stopwatch.StartNew();
-            var r = await Call(Cmd("query2", "Starfield.esm", "SELECT count(*) FROM Cell WHERE Flags IS NOT NULL;", "--allow-heavy"));
+            var r = await Call(Cmd("query", "Starfield.esm", "SELECT count(*) FROM Cell WHERE Flags IS NOT NULL;", "--allow-heavy"));
             Check("smallgc: every cell of Starfield.esm on a server worker with 1.5 GB a command finishes (the worker holds its heap under the limit)",
                 r.Code == 0 && Regex.IsMatch(r.Out, @"(?m)^\| \d+ \|"),
                 $"exit {r.Code} in {cells.Elapsed.TotalSeconds:0.0} s; {Line(r.Out, "|")} {Line(r.Out, "[cost]")} {r.Err.Trim()}");

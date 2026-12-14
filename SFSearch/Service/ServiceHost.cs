@@ -84,7 +84,7 @@ namespace SFSearch.Service
         // 30 s, or the interval when that is shorter
         static TimeSpan IndexCheckEvery => TimeSpan.FromSeconds(Cfg.PluginCheckSeconds);
         static TimeSpan IndexQuiet => TimeSpan.FromSeconds(Math.Min(30, Cfg.PluginCheckSeconds));
-        // changes2's history (2026-11-13, fix S11): the header index's jobs also take a look for it, unless historyLook is off
+        // changes's history (2026-11-13, fix S11): the header index's jobs also take a look for it, unless historyLook is off
         static bool HistoryOn => Cfg.HistoryLook;
         static string _historyState = "no look yet";
         static DateTime _indexLast = DateTime.MinValue, _indexLastSweep = DateTime.Now;
@@ -996,7 +996,7 @@ namespace SFSearch.Service
                                 _indexState = (e.Out ?? "").Split((char)10)[0].Trim();
                                 _indexLast = DateTime.Now;
                                 Log("Indexer: " + _indexState);
-                                // The look for changes2's history, when it was asked for (fix S11)
+                                // The look for changes's history, when it was asked for (fix S11)
                                 if ((e.Out ?? "").Split((char)10).Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("history:")) is { } look)
                                 {
                                     _historyState = look["history:".Length..].Trim();
@@ -1008,10 +1008,10 @@ namespace SFSearch.Service
                                 if (e.Code == 0 && KeepIndexes && !_startCheckQueued && job.Args.Length > 1 && job.Args[1] == "build")
                                 {
                                     _startCheckQueued = true;
-                                    // No history look: the build's look at start is the start's (changes2 dates a change it finds by the next look)
+                                    // No history look: the build's look at start is the start's (changes dates a change it finds by the next look)
                                     QueueIndex("sweep", history: false, "--unused-before", StartedUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture));
                                 }
-                                // After every look of the header index: the material paths materials2 tells from what Data
+                                // After every look of the header index: the material paths materials tells from what Data
                                 // names (fix S33h), gathered again when an archive, a loose .mat file or a plugin changed
                                 // (S33g: the plugins' records are read too); near-instant when the scratch folder already
                                 // holds them for the files as they are. One at a time.
@@ -1301,7 +1301,7 @@ namespace SFSearch.Service
                 var idx = _workers.FirstOrDefault(w => w.Current?.Agent == IndexLane);
                 int idxQueued = _lanes.TryGetValue(IndexLane, out var il) ? il.Count : 0;
                 sb.AppendLine($"Indexer: {(idx != null ? $"running on worker {idx.Id}" : "idle")}; {idxQueued} waiting. Since start: {_indexRan} run(s), gave way to an agent {_indexGaveWay} time(s).");
-                sb.AppendLine($"History (changes2): {(!HistoryOn ? "no look by the service (historyLook is off in sfsearch.json): only changes2 takes one" : $"looked at with the header index, at the start and {ServiceConfig.EveryText(Cfg.PluginCheckSeconds)} while idle (pluginCheckSeconds); the last: {_historyState}")}");
+                sb.AppendLine($"History (changes): {(!HistoryOn ? "no look by the service (historyLook is off in sfsearch.json): only changes takes one" : $"looked at with the header index, at the start and {ServiceConfig.EveryText(Cfg.PluginCheckSeconds)} while idle (pluginCheckSeconds); the last: {_historyState}")}");
                 long total = MemoryInfo.TotalMB(), together = WorkersMB();
                 long avail = MemoryInfo.AvailableMB();
                 sb.AppendLine($"Memory: the workers together hold {together} MB of the {ServiceMaxMB} MB the service may use{(together > ServiceMaxMB ? " (over: no new command starts until some is given back)" : "")}. "

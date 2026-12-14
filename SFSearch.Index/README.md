@@ -33,7 +33,7 @@ foreach (var p in index.Plugins.Where(p => p.Problems.Any)) { /* p.Problems.Line
 ## The files
 | File | Holds |
 |---|---|
-| `PluginHeader.cs` | The TES4 header: flags, size (Full, Medium, Small), masters, and what query2's Plugins view shows of it: form version, HEDR (version, records, next object ID), author and description (read as Windows-1252, as Mutagen reads them), the overridden forms' count, INCC, the subrecords. |
+| `PluginHeader.cs` | The TES4 header: flags, size (Full, Medium, Small), masters, and what query's Plugins view shows of it: form version, HEDR (version, records, next object ID), author and description (read as Windows-1252, as Mutagen reads them), the overridden forms' count, INCC, the subrecords. |
 | `Stamps.cs` | The quick stamp, the content key (XXH3, 128 bit) and the reading key. |
 | `StringsStamps.cs` | The strings stamp of a localized plugin, and the hook (`StringFilesSource`) that finds its string files. |
 | `HeaderPass.cs` | The pass: FormIDs resolved with separated master numbering, EditorIDs, parent groups. A big plugin is cut into pieces of about 3 MB that any free thread reads. |

@@ -47,16 +47,16 @@ public static partial class T
             Both("letgo: after the start's indexing the patch and its master open exclusively");
 
             // 1. Each kind of read, then the exclusive open
-            var two = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Call(Cmd("query2", KPatch, "SELECT EditorID FROM FormList;"))));
+            var two = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Call(Cmd("query", KPatch, "SELECT EditorID FROM FormList;"))));
             Check("letgo: four queries of the patch at once answer", two.All(r => r.Code == 0 && r.Out.Contains("j147_list_old")), string.Join(" / ", two.Select(r => $"exit {r.Code}")));
             Both("letgo: after queries of the patch on both workers");
-            var check = await Call(Cmd("check2", KPatch));
+            var check = await Call(Cmd("check", KPatch));
             Check("letgo: the patch's checks run", check.Code == 0, $"exit {check.Code}: {check.Out.Split('\n').FirstOrDefault()?.Trim()}");
             Both("letgo: after the patch's checks");
             var rec = await Call(Cmd("record", "j147_list_old"));
             Check("letgo: the patch's record is shown", rec.Code == 0 && rec.Out.Contains("j31_master_kw_0"), $"exit {rec.Code}");
             Both("letgo: after a record of the load order");
-            var all = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Call(Cmd("query2", "SELECT Plugin, count(*) AS N FROM Keyword GROUP BY Plugin;"))));
+            var all = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Call(Cmd("query", "SELECT Plugin, count(*) AS N FROM Keyword GROUP BY Plugin;"))));
             Check("letgo: four queries of every plugin at once answer", all.All(r => r.Code == 0 && r.Out.Contains(KMaster) && r.Out.Contains(LOfficial)), string.Join(" / ", all.Select(r => $"exit {r.Code}")));
             Both("letgo: after queries of every plugin");
 
@@ -75,7 +75,7 @@ public static partial class T
             string moved = "";
             try { File.Move(tmp, patch, overwrite: true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { moved = ex.Message; }
             Check("letgo: the patcher's exclusive open and its move of the new patch over the old one work", refused == null && moved.Length == 0, refused ?? moved);
-            var again = await Call(Cmd("query2", KPatch, "SELECT EditorID FROM FormList;"));
+            var again = await Call(Cmd("query", KPatch, "SELECT EditorID FROM FormList;"));
             Check("letgo: the next query reads the new patch", again.Code == 0 && again.Out.Contains("j147_list_new") && !again.Out.Contains("j147_list_old"), $"exit {again.Code}: {Line(again.Out, "j147_list")}");
             Both("letgo: after the query of the new patch");
         }

@@ -165,7 +165,7 @@ public sealed class PluginSession : IDisposable
             StringsParam = StringFiles.ReadParameters(Path, Name, dataFolder, language),
             // A plugin Mutagen refuses (C204, one FormKey held twice) is opened all the same, with Mutagen's read for
             // diagnostic tools: of each pair, the later record is in the groups. The tools that answer for the load
-            // order leave such a plugin out (IndexedPlugin.LeftOut); record and check2 read it, and say so.
+            // order leave such a plugin out (IndexedPlugin.LeftOut); record and check read it, and say so.
             DuplicateFormKeys = Refused != null ? DuplicateFormKeyOption.KeepLater : DuplicateFormKeyOption.Refuse,
         };
         var modPath = new ModPath(ModKey, Path);

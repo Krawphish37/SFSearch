@@ -8,17 +8,17 @@ static class OldNames
 {
     static readonly Dictionary<string, string> Tables = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Refs"] = "Refs was the old table of links: it is Links now (FromKey, FromType, Field, Path, ToKey), and sfs_refs (refs2) searches every type for what points at a record",
+        ["Refs"] = "Refs was the old table of links: it is Links now (FromKey, FromType, Field, Path, ToKey), and sfs_refs (refs) searches every type for what points at a record",
         ["SignatureCounts"] = "SignatureCounts is gone: SELECT Sig, Type, count(*) FROM Forms GROUP BY Sig, Type gives the counts",
-        ["Masters"] = "the old Masters table is gone: SELECT Plugin, Masters FROM Plugins, or loadorder2 <plugin>, gives a plugin's masters",
-        ["AllRecords"] = "AllRecords (a plugin with its masters attached) is gone: name the plugins (query2 a.esm,b.esm …) or use a scope; edid(fk), name(fk) and type(fk) answer for any record in Data",
-        ["sf.Records"] = "sf.Records (the attached Starfield.esm) is gone: name the plugins (query2 Starfield.esm,x.esm …) or use a scope; edid(fk), name(fk) and type(fk) answer for any record in Data",
+        ["Masters"] = "the old Masters table is gone: SELECT Plugin, Masters FROM Plugins, or loadorder <plugin>, gives a plugin's masters",
+        ["AllRecords"] = "AllRecords (a plugin with its masters attached) is gone: name the plugins (query a.esm,b.esm …) or use a scope; edid(fk), name(fk) and type(fk) answer for any record in Data",
+        ["sf.Records"] = "sf.Records (the attached Starfield.esm) is gone: name the plugins (query Starfield.esm,x.esm …) or use a scope; edid(fk), name(fk) and type(fk) answer for any record in Data",
         ["lo.Winners"] = "lo.Winners is the winners scope now (--scope winners, scope: \"winners\"): every typed view then holds the winning versions",
         ["lo.WinningRecords"] = "lo.WinningRecords is the winners scope now (--scope winners, scope: \"winners\"): every typed view then holds the winning versions",
         ["lo.Versions"] = "lo.Versions is the versions scope now (--scope versions), with LoadOrder and IsWinner on every row; Forms has every record's header",
-        ["lo.Plugins"] = "lo.Plugins is the table Plugins now (and loadorder2)",
-        ["scr.Scripts"] = "script source isn't a table any more: scripts2 <plugin> --find <text> searches it, scripts2 <plugin> --show <script> shows one",
-        ["scr.Lines"] = "script source isn't a table any more: scripts2 <plugin> --find <text> searches it, scripts2 <plugin> --show <script> shows one",
+        ["lo.Plugins"] = "lo.Plugins is the table Plugins now (and loadorder)",
+        ["scr.Scripts"] = "script source isn't a table any more: scripts <plugin> --find <text> searches it, scripts <plugin> --show <script> shows one",
+        ["scr.Lines"] = "script source isn't a table any more: scripts <plugin> --find <text> searches it, scripts <plugin> --show <script> shows one",
     };
 
     static readonly Dictionary<string, string> Columns = new(StringComparer.OrdinalIgnoreCase)

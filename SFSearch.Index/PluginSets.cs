@@ -1,5 +1,5 @@
 // How a caller names the plugins a command reads (GAPS S40, S117): the one resolver behind every verb and tool that
-// takes several plugins (query2, saved run, find, refs2, scripts2, indexes, profile, stored queries' plugin=).
+// takes several plugins (query, saved run, find, refs, scripts, indexes, profile, stored queries' plugin=).
 // Items are parted by commas; each is a plugin's name in Data, a name with * or ? in it (sfta*.esm), or a named set:
 // @official (the game's own plugins and Bethesda's Creations), @loaded (every plugin the load order enables), @winners
 // (the same plugins, each record only in the version the game uses), @all (every plugin in Data).
@@ -75,7 +75,7 @@ public static class PluginSets
         (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(i => i.Trim('"')).Where(i => i.Length > 0).ToList();
 
     /// <summary>Does the text name plugins, and nothing else? Each item a plugin file name (.esm, .esp, .esl, a * allowed) or a set's word.
-    /// For a command line whose first word may name the plugins (query2 @official "SELECT …;").</summary>
+    /// For a command line whose first word may name the plugins (query @official "SELECT …;").</summary>
     public static bool LooksLikePlugins(string text) =>
         Split(text) is { Count: > 0 } items && items.All(i => IsSetWord(i) ? i.Length > 1 && i.Skip(1).All(char.IsLetter)
             : i.EndsWith(".esm", StringComparison.OrdinalIgnoreCase) || i.EndsWith(".esp", StringComparison.OrdinalIgnoreCase) || i.EndsWith(".esl", StringComparison.OrdinalIgnoreCase) || (IsPattern(i) && i.EndsWith('*')));
@@ -124,7 +124,7 @@ public static class PluginSets
                     winners = true;
                 }
                 if (members.Count == 0)
-                    throw new PluginSetException($"{item} names no plugin that is in Data", item is "@loaded" or "@winners" ? "no plugin is enabled in plugins.txt: loadorder2 shows the load order" : "loadorder2 lists the plugins");
+                    throw new PluginSetException($"{item} names no plugin that is in Data", item is "@loaded" or "@winners" ? "no plugin is enabled in plugins.txt: loadorder shows the load order" : "loadorder lists the plugins");
                 Add(InOrder(members), item, PluginPickKind.Set);
                 continue;
             }
@@ -132,7 +132,7 @@ public static class PluginSets
             {
                 var rx = new Regex("^" + Regex.Escape(item).Replace("\\*", ".*").Replace("\\?", ".") + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
                 var hits = inData.Where(p => rx.IsMatch(p.Name)).ToList();
-                if (hits.Count == 0) throw new PluginSetException($"no plugin in Data fits \"{item}\" ({index.Plugins.Count:N0} plugins are there)", "check the pattern; loadorder2 lists the plugins");
+                if (hits.Count == 0) throw new PluginSetException($"no plugin in Data fits \"{item}\" ({index.Plugins.Count:N0} plugins are there)", "check the pattern; loadorder lists the plugins");
                 Add(InOrder(hits), item, PluginPickKind.Pattern);
                 continue;
             }

@@ -48,7 +48,7 @@ namespace SFSearch.Engine
             string shown = byPath ? p.Path : p.Name;
             if (view == "versions")
             {
-                answer.Fail($"a plugin header has no versions: each plugin has its own, and no other plugin overrides it", $"the card view shows {p.Name}'s header; loadorder2 {p.Name} gives its place in the load order and its masters' sizes", 2);
+                answer.Fail($"a plugin header has no versions: each plugin has its own, and no other plugin overrides it", $"the card view shows {p.Name}'s header; loadorder {p.Name} gives its place in the load order and its masters' sizes", 2);
                 return;
             }
             if (view == "verify")
@@ -58,12 +58,12 @@ namespace SFSearch.Engine
                 return;
             }
             // A master missing from Data: Mutagen reads a header's FormIDs (its overridden forms, its transient types) with
-            // every master's size, and none is taken by guess. loadorder2 lists the masters in the header's order
+            // every master's size, and none is taken by guess. loadorder lists the masters in the header's order
             if (p.Problems.ReadError == null && p.Problems.MissingMasters.Count > 0)
             {
                 string masters = string.Join(", ", p.Problems.MissingMasters);
                 answer.Fail($"{shown}'s plugin header isn't read: it lists {(p.Problems.MissingMasters.Count == 1 ? "a master that isn't" : "masters that aren't")} in Data ({masters}), and Mutagen reads the header's FormIDs with every master's size",
-                    $"loadorder2 {shown} lists its masters in the header's order, the missing one marked; put {masters} in the Data folder to read the header");
+                    $"loadorder {shown} lists its masters in the header's order, the missing one marked; put {masters} in the Data folder to read the header");
                 return;
             }
             if (!ProblemNotes.Add(answer, new[] { (ix, p, byPath ? (string?)p.Path : null) }, required: true)) return;

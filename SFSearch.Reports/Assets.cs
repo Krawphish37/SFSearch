@@ -295,7 +295,7 @@ public sealed class AssetsReport
         });
 
     /// <summary>
-    /// For a command run in a new process (assets2 with no service): while Mutagen starts and the header index is
+    /// For a command run in a new process (assets with no service): while Mutagen starts and the header index is
     /// checked, makes on other cores what the report needs first and can make from the files alone (GAPS S30): the
     /// count of path fields, the plans for the plugin's record types (the signatures of its top groups, read from the
     /// group headers), and the names of the plugin's own archives and of its masters' first archives (the masters

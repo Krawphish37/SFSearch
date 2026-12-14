@@ -187,7 +187,7 @@ static partial class Questions
 
     /// <summary>
     /// Set by --tool and --tool-home (milestone M8): the questions then go through SFSearch's own query tool
-    /// (SFSearch.exe query2 --stdin --json, on a test home whose service runs), and the rows it gives are held
+    /// (SFSearch.exe query --stdin --json, on a test home whose service runs), and the rows it gives are held
     /// against Mutagen exactly as the library's are.
     /// </summary>
     public static string? ToolExe, ToolHome;
@@ -199,7 +199,7 @@ static partial class Questions
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardOutputEncoding = System.Text.Encoding.UTF8, StandardInputEncoding = new System.Text.UTF8Encoding(false),
         };
-        foreach (string a in new[] { "query2", "--stdin", "--rows", "100000", "--max-chars", "8000000", "--json" }) psi.ArgumentList.Add(a);
+        foreach (string a in new[] { "query", "--stdin", "--rows", "100000", "--max-chars", "8000000", "--json" }) psi.ArgumentList.Add(a);
         if (q.Scope == ScopeKind.Plugins) { psi.ArgumentList.Add("--plugins"); psi.ArgumentList.Add(string.Join(",", q.Plugins)); }
         else { psi.ArgumentList.Add("--scope"); psi.ArgumentList.Add(q.Scope.ToString().ToLowerInvariant()); }
         psi.Environment["SFSEARCH_HOME"] = ToolHome!;
@@ -257,7 +257,7 @@ static partial class Questions
         c.Save(ToolExe != null ? "sql-questions-tool.tsv" : "sql-questions.tsv", lines);
         if (failures.Count > 0) throw new TestFailed($"{failures.Count} of {all.Count} questions failed. {Cut(string.Join("  ||  ", failures.Take(6)), 2500)}");
         int ids = all.Where(q => q.Id.StartsWith('q')).Select(q => q.Id.TrimEnd('b')).Distinct().Count();
-        return $"{all.Count} SQL questions{(ToolExe != null ? " through SFSearch's query tool (query2 --stdin --json)" : "")}, each answer equal to Mutagen's: " +
+        return $"{all.Count} SQL questions{(ToolExe != null ? " through SFSearch's query tool (query --stdin --json)" : "")}, each answer equal to Mutagen's: " +
             (benchmark > 0 ? $"{ids} of the agent benchmark's 60 questions (as {benchmark} queries, their known answers held too) and {all.Count - benchmark} of this milestone's own" : "this milestone's own");
     }
 }

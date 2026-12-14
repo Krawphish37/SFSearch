@@ -31,7 +31,7 @@ namespace SFSearch.Engine
               check    is a query's header in order, and does its SQL name real tables and columns? No plugin is read.
               run      runs one. Its parameters are given by name: saved run cobj plugin=kgcdoom.esm
                        The scope comes from the query's header unless --plugins or --scope says otherwise.
-                       --plugins and plugin= take names, a name with *, or a set (@official, @loaded, @all), as query2.
+                       --plugins and plugin= take names, a name with *, or a set (@official, @loaded, @all), as query.
               save     checks a query file and keeps it as yours (queries\<name>.sql in the SFSearch home)
               Exit code: 0 answered; 2 an error (one line, Error: ... Fix: ...); 7 not run: heavy work that wasn't allowed;
               8 not enough memory free for heavy work that was allowed.
@@ -78,7 +78,7 @@ namespace SFSearch.Engine
         {
             try { Run(a, answer, text); }
             catch (QueryException e) { Fail(answer, e.Message, e.Fix); }
-            catch (RecordException e) { answer.Fail(e.Message.Split('\n')[0], "ask again; loadorder2 problems lists what is wrong with a plugin"); }
+            catch (RecordException e) { answer.Fail(e.Message.Split('\n')[0], "ask again; loadorder problems lists what is wrong with a plugin"); }
             catch (FileNotFoundException e) { answer.Fail(e.Message.Split('\n')[0], "set the Data folder with SetData, or the SFSEARCH_DATA environment variable"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException)
             {

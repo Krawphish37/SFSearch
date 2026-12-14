@@ -260,7 +260,7 @@ static class MaterialDatabaseTests
         log.Append(text).Append('\n').Append(again2).Append('\n');
     }
 
-    /// <summary>One material's parts, and the materials that use a texture (fix-f10, GAPS S33): materials2 --material
+    /// <summary>One material's parts, and the materials that use a texture (fix-f10, GAPS S33): materials --material
     /// and --texture.</summary>
     /// <summary>S33f: the slot table (MaterialsView.Slots) derived again from the game's own code, the enum
     /// BSMaterial::MRTextureChannel that Starfield.exe registers, when the game folder holds Starfield.exe (and the

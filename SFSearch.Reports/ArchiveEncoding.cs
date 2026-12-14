@@ -6,7 +6,7 @@
 // tables keep 228 strings in Windows-1252 among UTF-8 ones, DarkStar's German, French and Spanish tables are
 // Windows-1252 throughout (J55, notes\fix-j55-grep-case.md).
 //
-// The scope, the cost said before reading and the reading on all cores are archive2 grep's (ArchiveGrep.cs). Only the
+// The scope, the cost said before reading and the reading on all cores are archive grep's (ArchiveGrep.cs). Only the
 // bytes needed are read: a file is read from its start until it is known, so a binary file stops at its first
 // control byte (a mesh at its first bytes); the first piece of a file is 64 KB. Nothing is kept between calls.
 using System.Buffers.Binary;
@@ -140,7 +140,7 @@ static class EncodingRule
     internal const string Note = "How a file is told: a control byte (any below 20 but tab, line feed, form feed and carriage return, or 7F) makes it binary, and its reading stops there; a byte-order mark FF FE or FE FF makes it UTF-16; otherwise each byte outside ASCII is read as UTF-8 where it is part of a valid UTF-8 character, and as Windows-1252 where it isn't. A string table (.strings, .dlstrings, .ilstrings) is told string by string.";
 }
 
-/// <summary><c>archive2 &lt;target&gt; encoding</c>: the files whose text isn't ASCII only (every file with --detail), each
+/// <summary><c>archive &lt;target&gt; encoding</c>: the files whose text isn't ASCII only (every file with --detail), each
 /// with its encoding; how many files of each encoding were read. Pages by the files read, as grep does.</summary>
 public sealed class EncodingAnswer : ReportAnswer, ISearchPage
 {
@@ -235,7 +235,7 @@ public sealed class EncodingAnswer : ReportAnswer, ISearchPage
     }
 }
 
-/// <summary><c>archive2 &lt;target&gt; encoding --count</c>: files by encoding per kind of file (and per archive with
+/// <summary><c>archive &lt;target&gt; encoding --count</c>: files by encoding per kind of file (and per archive with
 /// --detail), over the whole scope.</summary>
 public sealed class EncodingCountAnswer : ReportAnswer
 {

@@ -2,7 +2,7 @@
 //  - J69 (GAPS S93): a character written as a code in --regex (\xC3) matches only itself while letter case is ignored;
 //    the letters around it still ignore case. Codes outside and inside classes, ranges, negated classes, subtractions,
 //    octal codes in a class, comments, \x next to letters.
-//  - J70 (GAPS S94): archive2 encoding. A made archive and loose files with a file of each encoding (ASCII, UTF-8 with
+//  - J70 (GAPS S94): archive encoding. A made archive and loose files with a file of each encoding (ASCII, UTF-8 with
 //    and without its mark, Windows-1252, mixed, UTF-16 LE and BE, binary, a control byte past the first 64 KB, a big
 //    UTF-8 file with characters across the cuts of the pieces) and string tables (.strings, .dlstrings, an empty
 //    .ilstrings, one whose layout is broken): each file's encoding, counts and first byte that isn't UTF-8 at its offset;
@@ -185,7 +185,7 @@ static class ArchiveEncodingTests
         return $"{plain.Length} texts and {regexes.Length} regexes outside ASCII ({regexes.Length + plain.Length - routedAsText} matched on the bytes): the same {N(compared)} hits at the same bytes as on the text read, and the pattern over the bytes of every regex without a back-reference the same {N(comparedRaw)}, over {buffers.Count} made buffers of UTF-8, 1252, cut and false UTF-8 and characters outside the BMP; {asTextStill.Length} regexes read as text, each with its reason";
     }
 
-    // ---------------------------------------------------------------- J70: archive2 encoding
+    // ---------------------------------------------------------------- J70: archive encoding
 
     /// <summary>A string table: an ID and the string's bytes each; with lengths (.dlstrings, .ilstrings) or zero-ended (.strings).</summary>
     static byte[] Table(bool lengths, params (uint Id, byte[] Bytes)[] strings)
@@ -345,7 +345,7 @@ static class ArchiveEncodingTests
         // ---- a scope with a kind named: textures too
         var dds = List(new GrepOptions { Text = "", Extensions = new[] { "dds" } });
         Check(dds.Files.Single().Encoding == TextEncoding.Binary, "--ext dds: " + dds.All.Sentence());
-        return $"archive2 encoding on {N(all.ScopeFiles)} made files: each encoding (ASCII, UTF-8 with and without its mark, 1252, mixed, UTF-16 LE and BE, binary at a control byte, past 64 KB too), string tables string by string, a 9 MB UTF-8 file across the cuts; the list, --detail, --count and {pages} pages";
+        return $"archive encoding on {N(all.ScopeFiles)} made files: each encoding (ASCII, UTF-8 with and without its mark, 1252, mixed, UTF-16 LE and BE, binary at a control byte, past 64 KB too), string tables string by string, a 9 MB UTF-8 file across the cuts; the list, --detail, --count and {pages} pages";
     }
 
     /// <summary>The game's string tables: J55's census.</summary>

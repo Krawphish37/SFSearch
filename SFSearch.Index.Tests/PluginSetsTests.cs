@@ -54,7 +54,7 @@ static class PluginSetsTests
         string noWinners = Thrown(() => PluginSets.Resolve(index, new[] { "@winners" }, winnersAllowed: false, verb: "find"));
         Check(noWinners.Contains("find doesn't count records that way") && noWinners.Contains("@loaded"), $"@winners in find: \"{noWinners}\"");
 
-        // The first word of query2 names plugins when it is names, patterns or sets
+        // The first word of query names plugins when it is names, patterns or sets
         Check(PluginSets.LooksLikePlugins("@official") && PluginSets.LooksLikePlugins("kgcdoom.esm,@all") && PluginSets.LooksLikePlugins("sfta*")
             && !PluginSets.LooksLikePlugins("SELECT 1;") && !PluginSets.LooksLikePlugins("@") && !PluginSets.LooksLikePlugins("@1;"), "LooksLikePlugins is wrong");
         return $"@official {offNames.Count}, @loaded {loaded.Count}, @all {all}, SFTA0?.esm {sfta.Count}; errors: {unknown.Split(" | ")[0]}";

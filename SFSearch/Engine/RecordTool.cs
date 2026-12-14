@@ -112,7 +112,7 @@ namespace SFSearch.Engine
             catch (FileNotFoundException e) { answer.Fail(e.Message.Split('\n')[0], "set the Data folder with SetData, or the SFSEARCH_DATA environment variable"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
             {
-                answer.Fail($"the record couldn't be read ({e.Message.TrimEnd('.')})", "ask again; if it stays, run loadorder2 problems to see which plugin is at fault");
+                answer.Fail($"the record couldn't be read ({e.Message.TrimEnd('.')})", "ask again; if it stays, run loadorder problems to see which plugin is at fault");
             }
             catch (Exception e) when (e is not OutOfMemoryException and not StackOverflowException and not System.Threading.ThreadAbortException)
             {
@@ -130,9 +130,9 @@ namespace SFSearch.Engine
             answer.Fail($"Mutagen couldn't read the record: {Cause(e)}", "view raw shows the record's bytes as the file has them. The file writes something Mutagen's reader doesn't expect: it is a fault of the plugin or of Mutagen, worth telling the Mutagen session");
 
         /// <summary>A report that failed inside Mutagen (a plugin or an archive it read), said as the report's failure, not
-        /// a record's: archive2 extract of a texture used to say "couldn't read the record … view raw" (found in the fixes.16 move).</summary>
+        /// a record's: archive extract of a texture used to say "couldn't read the record … view raw" (found in the fixes.16 move).</summary>
         internal static void FailMutagenReport(EngineAnswer answer, Exception e) =>
-            answer.Fail($"Mutagen couldn't read what the report needed: {Cause(e)}", "the file it was reading (a plugin or an archive) holds something Mutagen's reader doesn't expect: a fault of the file or of Mutagen, worth telling the Mutagen session; loadorder2 problems shows what is wrong with a plugin");
+            answer.Fail($"Mutagen couldn't read what the report needed: {Cause(e)}", "the file it was reading (a plugin or an archive) holds something Mutagen's reader doesn't expect: a fault of the file or of Mutagen, worth telling the Mutagen session; loadorder problems shows what is wrong with a plugin");
 
         /// <summary>The exception in one line: its type and first line, and its innermost cause's when that says more.</summary>
         static string Cause(Exception e)
@@ -158,7 +158,7 @@ namespace SFSearch.Engine
             }
             else if (m.Contains("master", StringComparison.OrdinalIgnoreCase) && m.Contains("isn't there", StringComparison.Ordinal))
                 answer.Fail(m, "put the master in the Data folder, then ask again");
-            else answer.Fail(m, "the raw view shows the record's bytes as the file has them; loadorder2 problems lists what is wrong with a plugin");
+            else answer.Fail(m, "the raw view shows the record's bytes as the file has them; loadorder problems lists what is wrong with a plugin");
         }
 
         // ---------------------------------------------------------------- Run

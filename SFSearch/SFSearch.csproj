@@ -8,14 +8,21 @@
     <!-- The first number is the add-on API: raise it only when ISfsExtension or the helpers add-ons use change in a breaking way (DEVELOPING.md).
          2.0: the older commands and their helpers (Sfs, Program.EnsureCacheForFile, RecordStore, LegacyStore, ...) were removed;
          add-ons use SFSearch.AddOns (AddOnApi.cs). An add-on built for 1.x is refused with "rebuild it". -->
-    <Version>2.6.0</Version>
+    <Version>2.6.1</Version>
     <!-- The link index and the byte search read memory-mapped files in place (SFSearch\Engine\LinkFile.cs, ByteSearch.cs) -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The schema generator is a build tool whose library SFSearch.Records also uses. It is built once, the same for
+         every platform, so a self-contained publish of SFSearch (the download) must not ask it to be self-contained too. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
     <PackageReference Include="Mutagen.Bethesda.Starfield" Version="0.55.0-fixes.31" />
+    <!-- The versions SFSearch.Mcp gets through Microsoft.Extensions.Hosting (Mutagen's dependencies ask for 9.0.4): the
+         download puts both programs in one folder, where each library can be there once. Keep them equal to that. -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.10" />
   </ItemGroup>
 
   <ItemGroup>
@@ -52,6 +59,9 @@
     <!-- Built first, never referenced: its build makes schema.db, which is copied beside SFSearch.exe below. -->
     <ProjectReference Include="..\SFSearch.SchemaGen\SFSearch.SchemaGen.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
+  <Target Name="PublishSchemaDb" AfterTargets="Publish">
+    <Copy SourceFiles="$(OutDir)schema.db" DestinationFolder="$(PublishDir)" Condition="Exists('$(OutDir)schema.db')" />
+  </Target>
   <Target Name="CopySchemaDb" AfterTargets="Build">
     <PropertyGroup>
       <SchemaDbSource>$(MSBuildProjectDirectory)\..\SFSearch.SchemaGen\bin\$(Configuration)\$(TargetFramework)\schema.db</SchemaDbSource>

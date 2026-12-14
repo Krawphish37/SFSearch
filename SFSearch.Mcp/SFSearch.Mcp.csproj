@@ -7,6 +7,8 @@
     <Nullable>enable</Nullable>
     <AssemblyName>SFSearch.Mcp</AssemblyName>
     <RootNamespace>SFSearch.Mcp</RootNamespace>
+    <!-- SFSearch's version, read from its project file, so the server tells agents the version it belongs to -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\SFSearch\SFSearch.csproj')), '&lt;Version&gt;([^&lt;]+)&lt;/Version&gt;').Groups[1].Value)</Version>
   </PropertyGroup>
 
   <ItemGroup>

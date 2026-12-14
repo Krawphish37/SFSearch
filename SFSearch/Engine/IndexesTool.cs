@@ -134,7 +134,7 @@ namespace SFSearch.Engine
                 if (naming.Picks.FirstOrDefault(p => p.Plugin == null) is { } other)
                 {
                     var near = EngineIndex.NearPlugins(ix, other.Item);
-                    answer.Fail($"--in names {other.Item}, which isn't a plugin in Data", near.Count > 0 ? SFSearch.SchemaGen.NearNames.Fix(near) : "check the names: loadorder2 lists the plugins", 2);
+                    answer.Fail($"--in names {other.Item}, which isn't a plugin in Data", near.Count > 0 ? SFSearch.SchemaGen.NearNames.Fix(near) : "check the names: loadorder lists the plugins", 2);
                     return;
                 }
                 var chosen = naming.Plugins.ToHashSet();

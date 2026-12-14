@@ -20,7 +20,7 @@ Each package's `.nuspec` names the commit it was built from.
 | NexusMods.Paths | 0.19.1 | GPL-3.0-only | https://github.com/Nexus-Mods/NexusMods.Paths |
 | Reloaded.Memory | 9.4.2 | GPL-3.0 (parts MIT) | https://github.com/Reloaded-Project/Reloaded.Memory |
 | Microsoft.Data.Sqlite, .Core | 10.0.12 | MIT | https://github.com/dotnet/efcore |
-| Microsoft.Extensions.DependencyInjection.Abstractions, .Logging.Abstractions | 9.0.4 | MIT | https://github.com/dotnet/runtime |
+| Microsoft.Extensions.DependencyInjection.Abstractions, .Logging.Abstractions | 10.0.10 | MIT | https://github.com/dotnet/runtime |
 | System.IO.Hashing | 10.0.0 | MIT | https://github.com/dotnet/runtime |
 | SQLitePCLRaw.bundle_e_sqlite3, .core, .lib.e_sqlite3, .provider.e_sqlite3 | 2.1.12 | Apache-2.0 | https://github.com/ericsink/SQLitePCL.raw |
 | SQLite (inside e_sqlite3) | | Public domain | https://www.sqlite.org/copyright.html |
@@ -53,9 +53,14 @@ The test projects also use xunit and xunit.runner.visualstudio (Apache-2.0, http
 
 The .NET runtime (MIT, https://github.com/dotnet/runtime) is not in the repository: you install the .NET 10 SDK yourself. A ready-made download, where a release has one, carries it.
 
+## Champollion (in the ready-made download only)
+The download carries **Champollion 1.3.2**, a Papyrus script decompiler that the `scripts` report runs, as `tools\champollion\Champollion.exe`. It is a separate program, not part of SFSearch, under the GNU Lesser General Public License version 3 (`licenses\Champollion.LGPL-3.0.txt` in the download, with `LICENSE` for the GPL-3.0 it adds to).
+- **The file is the unchanged official release:** `Champollion.exe` from `Champollion.v1.3.2.zip` at https://github.com/Orvid/Champollion/releases/tag/v1.3.2 (SHA-256 of the exe `450d9c74dade66331d573cfad881ef3e55384b5478e019af6d90a82378d1a1ec`, of the zip `ea53054276ac8006ccd3b323286bfbc6e34a454fa419d08da9bd440cbd31b383`).
+- **Its source:** https://github.com/Orvid/Champollion at tag `v1.3.2` (commit `108bb84fb960884639560c04cd67143ba0a9608f`).
+
 ## The Creation Kit's names
 The display names SFSearch shows beside the engine's names (field, type and enum names, their tooltips, ranges and the "hidden" marks) are in `SFSearch.SchemaGen/inputs/ck-names-1.16.244.0.tsv`. They come from the Starfield Creation Kit 1.16.244.0, © Bethesda Softworks. The file holds names only, no game data or code, and they are used for interoperability: to show a field under the name modders see in the Creation Kit.
 
 ## Not included
 - **Starfield and its plugins, and any mod's plugins or assets.** SFSearch ships none of them. It reads the copies already on your computer, and the working files it makes stay on your computer. Don't share them: they hold the game's and mods' data.
-- **Champollion**, a Papyrus script decompiler (LGPL-3.0, https://github.com/Orvid/Champollion). The `scripts2` report uses it to read scripts: download it yourself from https://github.com/Orvid/Champollion/releases.
+- **Champollion**, a Papyrus script decompiler (LGPL-3.0, https://github.com/Orvid/Champollion). The `scripts` report uses it to read scripts. It isn't in the repository: download it yourself from https://github.com/Orvid/Champollion/releases. The ready-made download carries it (above).

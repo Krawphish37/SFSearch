@@ -24,6 +24,8 @@ Think of it as SF1Edit's data, ready for an agent to search. Instead of writing 
 **It reads the plugins live, every time.** SFSearch keeps no database of your records, so an answer can't be out of date, and there is nothing to rebuild after a game or mod update.
 
 ## Try it in 5 minutes
+**Nothing to build:** each release on the [Releases page](https://github.com/Krawphish37/SFSearch/releases) has a ready-to-run download, `SFSearch-<version>-win-x64.zip`. Unpack it and run `Setup.cmd`; it needs no .NET install, and its own README has the steps. The rest of this section, and "What you need", "Install" and "Updating" below, are for building SFSearch from this source.
+
 You need Windows, Starfield, Claude Code (or another agent that speaks MCP), and the .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`).
 
 ```powershell
@@ -71,7 +73,7 @@ The first call starts SFSearch's service, which is ready for questions in about 
   ```
 - **Heavy work runs, and says what it cost.** Anything estimated over 10 seconds or 2 GB of memory is heavy: it runs alone, starts only when Windows has the memory and the disk has room for its working files, and says what is missing when they aren't there. It no longer answers with its cost first and waits to be asked again: of 21 big asks measured on a 370-plugin setup, the 9 that were stopped took 4 to 46 s when allowed. `"askBeforeHeavy": true` in `sfsearch.json` brings the asking back (the answer `Not run. …`, repeated with `allow_heavy`). Where an index would make a kind of question fast (today the world link index: what points at a record from placed objects, cells and navmeshes), the answer also offers `allow_heavy: "save_index"` (for refs, `world: "save_index"`; command line `--allow-heavy=save-index`, `--world=save-index`): run it now, then make the index in the background and keep it, with its size, the time to make it and how fast the same question then gets. Where no index would help, the answer says so. A job that needs more memory than Windows has available is refused at once; it never makes the PC page.
 - **The tools talk to the SFSearch service,** which starts by itself on the first call. It serves many agents at once: several worker programs run commands side by side, a crashed worker is replaced and its command run again, and nothing hangs.
-- **The command line works too:** `SFSearch\sfs.cmd <verb> ...`, with the same verbs and arguments as the tools (`find`, `record`, `describe`, `query2`, `refs2`, `compare`, `loadorder2`, `check2`, `saved`), and the reports and other verbs `sfs_run` reaches: `leveled2`, `dialogue2`, `sources2`, `archive2` (also `grep` inside archived files and `encoding` of text files), `assets2`, `materials2`, `scripts2`, `changes2`, `profile` (a field, the conditions or the subrecords across many plugins) and `indexes` (what SFSearch keeps on disk). `sfs.cmd help` lists them; `sfs.cmd <verb> --help` shows a verb's options.
+- **The command line works too:** `SFSearch\sfs.cmd <verb> ...`, with the same verbs and arguments as the tools (`find`, `record`, `describe`, `query`, `refs`, `compare`, `loadorder`, `check`, `saved`), and the reports and other verbs `sfs_run` reaches: `leveled`, `dialogue`, `sources`, `archive` (also `grep` inside archived files and `encoding` of text files), `assets`, `materials`, `scripts`, `changes`, `profile` (a field, the conditions or the subrecords across many plugins) and `indexes` (what SFSearch keeps on disk). `sfs.cmd help` lists them; `sfs.cmd <verb> --help` shows a verb's options.
 
 ## What you need
 - **Windows 10 or 11.**
@@ -81,7 +83,7 @@ The first call starts SFSearch's service, which is ready for questions in about 
   winget install Microsoft.DotNet.SDK.10
   ```
 - **Disk space: about 1 GB that stays, and 1 to 2 GB that comes and goes.** The indexes SFSearch keeps between starts take about 0.8 GB for 370 plugins (keeping them is your choice: see [What is on disk](#what-is-on-disk)). Working files take 1 to 2 GB while the service runs and are deleted at every service start.
-- **For the `scripts2` report only:** [Champollion](https://github.com/Orvid/Champollion/releases) 1.3.2 or newer. Put `Champollion.exe` in `SFSearch\tools\champollion\`, or set its path in `sfsearch.json`.
+- **For the `scripts` report only:** [Champollion](https://github.com/Orvid/Champollion/releases) 1.3.2 or newer. Put `Champollion.exe` in `SFSearch\tools\champollion\`, or set its path in `sfsearch.json`.
 
 ## Install
 1. Get the repository into a folder of its own (avoid `Program Files`):
@@ -128,7 +130,9 @@ Start a new session and approve the `sfsearch` server when asked. Ask something 
 
 **Give your agent the guide:** `AGENTS.md`, and `agent-docs/skills/sfsearch/SKILL.md` (which tool answers which question, and how to read an answer). For Claude Code, copy the `agent-docs/skills/sfsearch` folder into your project's `.claude/skills/` folder.
 
-**Coming from SFSearch 1.x:** the 25 older tools and the older commands (`Query`, `Names`, `Refs`, `Check`, `Inspect`, `LoadOrder` and the rest) were removed in 2.0. An old command's name now answers with one line that names the verb to use (`Error: Names was one of SFSearch's older commands, removed in 2.0. Fix: use find <FormID or EditorID> (sfs_find) ...`), and an MCP configuration that still passes `--legacy-tools` starts the server with the 12 tools. `agent-docs/skills/sfsearch/references/old-tools.md` maps every old command and tool to its new call. Add-ons built for 1.x need a rebuild (`sfs.cmd` does it by itself when it finds their source).
+**Coming from SFSearch 1.x:** the 25 older tools and the older commands (`Names`, `Inspect`, `Delta`, `Conflicts` and the rest) were removed in 2.0. An old command's name that no verb has now answers with one line that names the verb to use (`Error: Names was one of SFSearch's older commands, removed in 2.0. Fix: use find <FormID or EditorID> (sfs_find) ...`), and an MCP configuration that still passes `--legacy-tools` starts the server with the 12 tools. `agent-docs/skills/sfsearch/references/old-tools.md` maps every old command and tool to its new call. Add-ons built for 1.x need a rebuild (`sfs.cmd` does it by itself when it finds their source).
+
+**Coming from SFSearch 2.0 to 2.6.0:** Twelve verbs were written with a `2` at the end (`query2`, `refs2`, `check2`, `loadorder2`, `scripts2` and the rest): the `2` is gone, and a name written with it still runs the verb.
 
 ## One way to run: the service
 The service is started by the MCP tools, or by hand:
@@ -206,13 +210,13 @@ The memory settings and `workerGarbageCollector` are worked out from your PC whe
 | `heavyMinMB` | A command that estimates it needs this much or more is heavy: heavy commands run one at a time | 1 and up (MB) | 2048: 2 GB or more is heavy |
 | `heavySpareMB` | A heavy command starts only when Windows has its estimate plus this much available; if not, it fails at once with one line (it never waits, and never makes the PC page) | 0 and up (MB) | 4096: its estimate plus 4 GB |
 | `heavyJobTimeoutMinutes` | A heavy command's own time limit | 1 and up (minutes) | 30 |
-| `pluginCheckSeconds` | How often the idle service (no command for 30 s) checks the plugins in Data, so a plugin you add, remove or change is in its indexes before your next command; about 30 ms when nothing changed. A command checks the plugins it reads anyway, so nothing is read stale | 10 to 86400 (a day); outside counts as the nearest end. Shorter shows a change sooner and dates it closer in `changes2` | 600: every 10 minutes |
-| `historyLook` | Whether the service looks by itself for what changed in Data, for `changes2`'s history (kept in `kept\history`: each plugin copy's FormKeys and record types, no record contents) | true: at its start and at each check above, so `changes2` dates each change near when it happened. false: only `changes2` looks, and dates a change by that call | true |
+| `pluginCheckSeconds` | How often the idle service (no command for 30 s) checks the plugins in Data, so a plugin you add, remove or change is in its indexes before your next command; about 30 ms when nothing changed. A command checks the plugins it reads anyway, so nothing is read stale | 10 to 86400 (a day); outside counts as the nearest end. Shorter shows a change sooner and dates it closer in `changes` | 600: every 10 minutes |
+| `historyLook` | Whether the service looks by itself for what changed in Data, for `changes`'s history (kept in `kept\history`: each plugin copy's FormKeys and record types, no record contents) | true: at its start and at each check above, so `changes` dates each change near when it happened. false: only `changes` looks, and dates a change by that call | true |
 | `keepStartupIndexes` | Whether the header index and the link index are kept in `indexes\` between service starts | true: kept and brought up to date plugin by plugin, so a start has them ready in about 2.5 s instead of about 20 s (370 plugins, about 0.8 GB). false: emptied at every start and made again | true. `sfs.cmd indexes` shows what is kept and its size |
 | `askBeforeHeavy` | Whether heavy work (estimated over 10 s, or at `heavyMinMB` of memory or more) answers with its cost first and runs only when asked again with `allow_heavy` | false: it runs (alone, and only when Windows has the memory and the disk the room; else it says what is missing). true: `Not run. …` with the cost first, as up to 2.3 | false |
 | `keepRemovedPluginIndexMB` (new in 2.1) | How much of the kept index parts of plugins no longer in Data to keep: a plugin you took out, or the copy a changed plugin replaced (only with `keepStartupIndexes` true) | 0: deleted when SFSearch notices (at the latest at the next start), so a plugin you put back is indexed again (a mod's part takes a fraction of a second to about 1 s, Starfield.esm's about 15 s). A number: kept up to that many MB; over it, the parts of the plugin out of Data longest go first, its segment and link file together, so switching between mod lists doesn't index the same plugins again | 0: deleted, as in 2.0. **If you switch between mod lists often and starts get slow, please say so in an issue.** `sfs.cmd indexes` lists what is kept for plugins not in Data |
 | `pluginsTxt` | The load order (`plugins.txt`) SFSearch reads | A path (e.g. a second Windows account's: `C:\\Users\\Other\\AppData\\Local\\Starfield\\Plugins.txt`), or empty | Empty: Starfield's own, `%LOCALAPPDATA%\Starfield\Plugins.txt` of your Windows user |
-| `champollion` | `Champollion.exe` (1.3.2 or newer), the Papyrus decompiler `scripts2` uses | A path, or empty | Empty: SFSearch looks in its `tools\champollion\` folder |
+| `champollion` | `Champollion.exe` (1.3.2 or newer), the Papyrus decompiler `scripts` uses | A path, or empty | Empty: SFSearch looks in its `tools\champollion\` folder |
 | `settingsVersion` | The version of the file's settings, for SFSearch itself; leave it | 2 | 2 |
 
 **No longer used:** `warmup` and `dataCapGB` were for the older commands' tables, removed in 2.0. A file that still has them works as before; they change nothing, and `sfs.cmd Service config` says so. Delete them when you like.
@@ -247,7 +251,7 @@ Add-ons can be made by anyone and shared.
 
 **For a question that is only SQL, write a stored query,** not an add-on: a `.sql` file with a short header, no code (`queries\README.md`).
 
-**Names:** keep command names short (`Lint`, `TierDiff`). If two add-ons have a command with the same name, SFSearch asks for the full name, `<AddOn>.<Command>` (`MyMod.Lint`), instead of guessing. SFSearch's own commands always come first, and so do the names of its removed older commands (`Query`, `Check`, ...), which answer with the verb to use.
+**Names:** keep command names short (`Lint`, `TierDiff`). If two add-ons have a command with the same name, SFSearch asks for the full name, `<AddOn>.<Command>` (`MyMod.Lint`), instead of guessing. SFSearch's own commands always come first, and so do the names of its removed older commands (`Names`, `Inspect`, ...), which answer with the verb to use.
 
 **Versions:** an add-on is built against one SFSearch. When SFSearch's first version number changes (its add-on API changed), older add-ons aren't loaded and SFSearch says to rebuild them.
 
@@ -264,7 +268,7 @@ git clone -b fixes/1.38.6-fixes.7 https://github.com/Krawphish37/Mutagen.Bethesd
 (GitHub often times out showing pages of the Mutagen repository, which is very large; cloning always works.) SFSearch 1.0.x used `0.55.0-fixes.5`, from the `starfield-fixes5` branch.
 
 ## Status
-Version `2.6.0` (its release notes list what changed since 2.5.1), with the older commands and tools removed. Tested on one PC (Steam install, 370 plugins, 224 loaded). The numbers below were taken before the removal:
+Version `2.6.1` (its release notes list what changed since 2.6.0), with the older commands and tools removed. Tested on one PC (Steam install, 370 plugins, 224 loaded). The numbers below were taken before the removal:
 - **455 real past commands** recorded from agent sessions: 452 run (3 name files that no longer exist), and all 452 answer line for line as before the new tools were added. Since the removal each of them is held to the call that answers it now, and each old command's name to its pointer line (`sfsharness mapping`).
 - **The 16 traps of the 1.x agent guide** (wrong answers with no error): each now can't happen, or gives a clear error or warning. All 16 have a tested case, and all pass.
 - **The MCP server's own test** (with the author's calls of every tool): 98 calls of the 12 tools, 102 of 102 checks pass. The 12 tool definitions are 8,796 characters (the 25 older ones, removed in 2.0, were 14,789).

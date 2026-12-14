@@ -323,7 +323,7 @@ public sealed partial class ProfileReport(ReportSession session)
         if (plan.Census)
         {
             foreach (var f in answer.Functions.Values) f.Finish();
-            answer.Notes.Add("Each condition is counted where Mutagen reads it: its function is the condition data's own (Mutagen's Condition.Function, the index the CTDA stores). The same rows, one per condition, are SQL's Conditions view (query2).");
+            answer.Notes.Add("Each condition is counted where Mutagen reads it: its function is the condition data's own (Mutagen's Condition.Function, the index the CTDA stores). The same rows, one per condition, are SQL's Conditions view (query).");
         }
         foreach (var (why, n) in answer.Skipped.OrderByDescending(x => x.Value))
             answer.Notes.Add($"{ReportAnswer.Plural(n, "record")} couldn't be read and {(n == 1 ? "is" : "are")} left out: {why}.");

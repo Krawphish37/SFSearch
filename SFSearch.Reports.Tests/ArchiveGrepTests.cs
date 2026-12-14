@@ -1,4 +1,4 @@
-// archive2 grep (J18, GAPS S55): the contents of archived and loose files searched for a text.
+// archive grep (J18, GAPS S55): the contents of archived and loose files searched for a text.
 //  - A made Data folder: two BA2 archives written here (a general one with known texts, compressed and stored, and
 //    one of textures only) and a loose file. Every hit at its known offset and line, none twice, none lost: across the
 //    4 MB pieces the search reads, in a compressed .swf, in a loose copy; textures and sounds passed over unless named;

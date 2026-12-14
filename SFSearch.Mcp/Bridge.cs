@@ -173,7 +173,7 @@ public static class Bridge
         }
     }
 
-    /// <summary>Starts the service through sfs.ps1, which rebuilds SFSearch first when its code changed. Null when it runs.</summary>
+    /// <summary>Starts the service (through sfs.ps1 when built from source, else SFSearch.exe beside this adapter). Null when it runs.</summary>
     static async Task<string?> EnsureService(CancellationToken ct)
     {
         await StartGate.WaitAsync(ct);
@@ -184,15 +184,19 @@ public static class Bridge
                 try { await Wire.CallAsync(Home, new Request { Op = "ping" }, 3000, ct); return null; }
                 catch (Exception e) when (e is TimeoutException or IOException) { }
             }
-            string? script = StartScript();
-            if (script == null) return $"sfs.ps1 wasn't found (looked in {Home} and beside this adapter). Start the service with 'sfs.cmd Service start'.";
-            var psi = new ProcessStartInfo("powershell.exe")
+            // Built from source: sfs.ps1, which rebuilds SFSearch first when its code changed. A download has no source:
+            // SFSearch.exe beside this adapter starts the service itself.
+            string beside = Path.Combine(AppContext.BaseDirectory, "SFSearch.exe");
+            bool download = File.Exists(Path.Combine(Home, "sfsearch.home")) && File.Exists(beside);
+            string? script = download ? null : StartScript();
+            if (script == null && !File.Exists(beside)) return $"Neither sfs.ps1 (looked in {Home}) nor SFSearch.exe (beside this adapter) was found. Start the service with 'sfs.cmd Service start'.";
+            var psi = new ProcessStartInfo(script != null ? "powershell.exe" : beside)
             {
                 UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true,
                 WorkingDirectory = Home,
             };
-            foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "Service", "start" }) psi.ArgumentList.Add(a);
+            foreach (var a in script != null ? new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "Service", "start" } : new[] { "Service", "start" }) psi.ArgumentList.Add(a);
             psi.Environment["SFSEARCH_HOME"] = Home;
             using var p = Process.Start(psi)!;
             p.StandardInput.Close();

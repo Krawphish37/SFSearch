@@ -1,0 +1,2 @@
+This file marks SFSearch's home folder: its settings, indexes and working files are kept here.
+Keep it beside bin\. Deleting it makes SFSearch use whatever folder it is started from.

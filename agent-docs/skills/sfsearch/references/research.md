@@ -4,7 +4,7 @@ Each tool with its arguments and what it prints. Every answer below is real: it 
 
 **What every tool shares:** `cursor`, `limit` or `rows`, `max_chars`, `language`, `format`, `allow_heavy` (`SKILL.md`, "How to read an answer").
 
-**An argument the MCP tool doesn't list** still works through `sfs_run` with the verb: `{"args": ["refs2", "0076BE:kgcdoom.esm", "--in", "kgcdoom.esm", "--search", "bytes"]}`. Those are: `describe` `--all` and `--max-chars`; `query2` `--max-chars`; `saved` `--plugins`, `--scope`, `--language`, `--max-chars`, `--overwrite`; `refs2` `--search`; `compare` `--plugin`, `--max-chars`, `--language`, `--all`; `loadorder2` `--since`, `--limit`; `check2` `--max-chars`, `--language`, `--all` (`--all`: every row on one page, for scripts).
+**An argument the MCP tool doesn't list** still works through `sfs_run` with the verb: `{"args": ["refs", "0076BE:kgcdoom.esm", "--in", "kgcdoom.esm", "--search", "bytes"]}`. Those are: `describe` `--all` and `--max-chars`; `query` `--max-chars`; `saved` `--plugins`, `--scope`, `--language`, `--max-chars`, `--overwrite`; `refs` `--search`; `compare` `--plugin`, `--max-chars`, `--language`, `--all`; `loadorder` `--since`, `--limit`; `check` `--max-chars`, `--language`, `--all` (`--all`: every row on one page, for scripts).
 
 ## sfs_find: what is this?
 Arguments: `query`, `type`, `in`, `limit`; for a search of texts `text`, `from`, `world`, `plain`, `language`. It answers from the header index: no record is opened (a text search reads the texts).
@@ -273,10 +273,10 @@ Arguments: `record`, `direction`, `in`, `types`, `world`, `plugin`.
 - **`direction: "both"`**: both, one after the other.
 - `in`: the plugins to search. Left out: the record's own plugin and every plugin in Data that lists it as a master.
 - `types`: only records of these types.
-- **World data left out offers the world link index.** The line under the count says how to search it now (`world: true`, its time) and, for plugins without a world link index, `world: "save_index"`: search it now and then save the index (its size and build time), after which refs into world data answers in about 0.2 s. `sources2` searches the placed references of a plugin with more than 300,000 of them by their bytes (seconds), says so, and offers `allow_heavy: "save_index"` to save its world link index for next time; it leaves them out, with `allow_heavy` to search them, only when that search would take over 10 s. Saving is the user's choice: tell them the size.
+- **World data left out offers the world link index.** The line under the count says how to search it now (`world: true`, its time) and, for plugins without a world link index, `world: "save_index"`: search it now and then save the index (its size and build time), after which refs into world data answers in about 0.2 s. `sources` searches the placed references of a plugin with more than 300,000 of them by their bytes (seconds), says so, and offers `allow_heavy: "save_index"` to save its world link index for next time; it leaves them out, with `allow_heavy` to search them, only when that search would take over 10 s. Saving is the user's choice: tell them the size.
 - **The `Searched:` line says what was and wasn't searched.** World records (cells' content, placed references, navmeshes, terrain) aren't in the link index. They are read from the world link index of a plugin that has one (made only when the user asks: `sfs_run ["indexes", "build", "world"]`); for the others `world: true` searches their bytes, and the line says what that would cost.
 - `Wins` says whether that plugin's version of the pointing record is the one the game uses.
-- **A form list's AddToList** (ANAM): the game adds that form list's entries to the list it names. A row at `AddToList` says so; a row at `Items[*]` of a form list that names another in AddToList says where its entries go. For a form list asked about, a note names the form lists that add their entries to it (and how many entries that adds) and the list its own entries go to. `sources2` follows the same links.
+- **A form list's AddToList** (ANAM): the game adds that form list's entries to the list it names. A row at `AddToList` says so; a row at `Items[*]` of a form list that names another in AddToList says where its entries go. For a form list asked about, a note names the form lists that add their entries to it (and how many entries that adds) and the list its own entries go to. `sources` follows the same links.
 
 ```text
 > sfs_refs {"record": "0076BE:kgcdoom.esm", "in": "kgcdoom.esm"}
@@ -551,14 +551,14 @@ shipped.weapon-ammo (plugins kgcdoom.esm; plugin=kgcdoom.esm): The weapons of a 
 
 | Verb | Answers | Arguments |
 |---|---|---|
-| `leveled2 <list>` | What a leveled list can give: every entry with level, count, chance of nothing and conditions, and the lists under it, each from the version the game uses | `--in <plugin>`, `--depth N` (default 8) |
-| `dialogue2 <quest or topic>` | What a quest's characters say: topics and lines with the speaker, the text, the conditions, the scene a line starts and the stage it sets | `--in <plugin>` |
-| `sources2 <plugin>` | How the player gets each item a plugin adds: a recipe, a quest, a vendor, a container, a placed copy, an NPC, through leveled lists, form lists and outfits | `--types WEAP,ARMO`, `--item <record>`, `--with <plugins>`, `--only`, `--depth N`, `--scan`, `--allow-heavy`, `--allow-heavy=save-index` |
-| `archive2 <plugin, .ba2 or all>` | What is inside BA2 archives: a summary, or `list [<pattern>]`, `find <text>`, `show <path>`, `extract <pattern> --to <folder>` (never into the game's folders); `grep <text>`: which files hold a text (a material or texture path, a script string): the contents of the archived files and of the loose files the game reads in their place, each hit with its file, offset and the text around it (a UTF-16 text file, such as the interface's `translate_*.txt`, is read as UTF-16). `--count`: no hits listed, the hits and files per kind of file (per archive with `--detail`): "how many meshes name this?". `encoding`: how each file's text is written (ASCII, UTF-8, Windows-1252, mixed, UTF-16, binary), a string table string by string with the strings not in UTF-8. It says the files, bytes and time first; over 10 s it is "Not run" until `allow_heavy` | `--beside`, `--all` (every row on one page); grep: `--regex` (`^`/`$` a line, `\A` the file's start), `--ext mat,nif` (textures, sounds, video only when named), `--folder materials`, `--count`, `--allow-heavy`; encoding: `--ext strings,txt`, `--folder`, `--count`, `--detail` (every file and string) |
-| `assets2 <plugin>` | The same report as `sfs_check` with `what: "assets"` | `--world`, `--beside` |
-| `materials2 <plugin>` | The same report as `sfs_check` with `what: "materials"` | `--beside` |
-| `scripts2 <plugin>` | A plugin's Papyrus scripts as source (with loose libraries and parents its scripts use); each attached by which records, or to nothing; missing scripts; the code that reaches records without a link (GetFormFromFile, GetForm, IsPluginInstalled) and the records it hands out (AddItem, PlaceAtMe … on what they return or on a script property, with each attaching record's value) | `--find <text>`, `--show <script>`, `--calls` (only that code, every call, no decompiler), `--no-records` |
-| `changes2 [<plugin>]` | The same report as `sfs_loadorder` with `view: "changes"` | `--since <day>`, `--all` |
+| `leveled <list>` | What a leveled list can give: every entry with level, count, chance of nothing and conditions, and the lists under it, each from the version the game uses | `--in <plugin>`, `--depth N` (default 8) |
+| `dialogue <quest or topic>` | What a quest's characters say: topics and lines with the speaker, the text, the conditions, the scene a line starts and the stage it sets | `--in <plugin>` |
+| `sources <plugin>` | How the player gets each item a plugin adds: a recipe, a quest, a vendor, a container, a placed copy, an NPC, through leveled lists, form lists and outfits | `--types WEAP,ARMO`, `--item <record>`, `--with <plugins>`, `--only`, `--depth N`, `--scan`, `--allow-heavy`, `--allow-heavy=save-index` |
+| `archive <plugin, .ba2 or all>` | What is inside BA2 archives: a summary, or `list [<pattern>]`, `find <text>`, `show <path>`, `extract <pattern> --to <folder>` (never into the game's folders); `grep <text>`: which files hold a text (a material or texture path, a script string): the contents of the archived files and of the loose files the game reads in their place, each hit with its file, offset and the text around it (a UTF-16 text file, such as the interface's `translate_*.txt`, is read as UTF-16). `--count`: no hits listed, the hits and files per kind of file (per archive with `--detail`): "how many meshes name this?". `encoding`: how each file's text is written (ASCII, UTF-8, Windows-1252, mixed, UTF-16, binary), a string table string by string with the strings not in UTF-8. It says the files, bytes and time first; over 10 s it is "Not run" until `allow_heavy` | `--beside`, `--all` (every row on one page); grep: `--regex` (`^`/`$` a line, `\A` the file's start), `--ext mat,nif` (textures, sounds, video only when named), `--folder materials`, `--count`, `--allow-heavy`; encoding: `--ext strings,txt`, `--folder`, `--count`, `--detail` (every file and string) |
+| `assets <plugin>` | The same report as `sfs_check` with `what: "assets"` | `--world`, `--beside` |
+| `materials <plugin>` | The same report as `sfs_check` with `what: "materials"` | `--beside` |
+| `scripts <plugin>` | A plugin's Papyrus scripts as source (with loose libraries and parents its scripts use); each attached by which records, or to nothing; missing scripts; the code that reaches records without a link (GetFormFromFile, GetForm, IsPluginInstalled) and the records it hands out (AddItem, PlaceAtMe … on what they return or on a script property, with each attaching record's value) | `--find <text>`, `--show <script>`, `--calls` (only that code, every call, no decompiler), `--no-records` |
+| `changes [<plugin>]` | The same report as `sfs_loadorder` with `view: "changes"` | `--since <day>`, `--all` |
 | `profile <Type.Path ...>` | What a field holds across many plugins: per plugin the records and values; distinct values, the most common, the share of zeros; for 4-byte values how many read as a float, as a FormID of a record in Data (which types) or as a strings ID; samples with their record. A link field: what it points at (distinct records, their types, null links, links to records no plugin holds, the most used targets) | `--in` (names, `*`, `@official`, `@loaded`, `@winners` the default, `@all`), `--samples N`, `--detail`, `--allow-heavy` |
 | `profile --unknown` | The same for every field the schema marks unknown, of `--type` or of every type | `--type`, `--in` |
 | `profile --groups` | The GRUP headers: each group's label, type, stamp, version, the Unknown at bytes 20-23, size, what is right inside it | `--in` (default `@loaded`), `--type CELL`, `--group 0x2A3F0`, `--list` |
@@ -569,7 +569,7 @@ shipped.weapon-ammo (plugins kgcdoom.esm; plugin=kgcdoom.esm): The weapons of a 
 | `indexes [show]` | What SFSearch keeps on disk (`indexes\` in its home): each index's size, the plugins it covers, its age, what it speeds up, the parts kept for plugins no longer in Data | `build [header\|links\|world\|all] [--in <plugins>]`, `drop header\|links\|world\|all [--in <plugins>]`, `--allow-heavy` |
 
 ```text
-> sfs_run {"args": ["sources2", "kgcdoom.esm", "--item", "kgcDoom_WEAP_SuperShotgun"]}
+> sfs_run {"args": ["sources", "kgcdoom.esm", "--item", "kgcDoom_WEAP_SuperShotgun"]}
 Sources of the items kgcdoom.esm adds (WEAP, ARMO), item "kgcDoom_WEAP_SuperShotgun". Searched: kgcdoom.esm. Lists followed to depth 6.
 1 item: the player can get 1, unclear for 0, no path found for 0. By verdict (an item with several counts under each): Quest 1, World loot 1.
 | Item | Name | Type | Player can get it | Verdict | Gate |
@@ -582,7 +582,7 @@ kgcDoom_WEAP_SuperShotgun (007751:kgcdoom.esm) WEAP "Super Shotgun": Quest, Worl
 [notes] Papyrus code is read only to tell an injector: a script on a record that holds the item (or its list) in a property is one when its compiled code calls AddForm on a leveled list held in a property with it. …
 [notes] Vendors are found the way the game finds them: a faction's merchant container (Faction.MerchantContainer, VENC) is a placed chest, its base container's items are the faction's stock, and the NPCs in the faction sell them. …
 
-> sfs_run {"args": ["leveled2", "kgcDoom_LL_Weapon_SuperShotgun_HighestQuality"]}
+> sfs_run {"args": ["leveled", "kgcDoom_LL_Weapon_SuperShotgun_HighestQuality"]}
 Leveled list kgcDoom_LL_Weapon_SuperShotgun_HighestQuality (007772:kgcdoom.esm) LVLI LeveledItem:
 5 lists, 8 entries: 4 give an item or form, 0 not found.
 …
@@ -593,7 +593,7 @@ kgcDoom_LL_Weapon_SuperShotgun_HighestQuality (007772:kgcdoom.esm) LVLI, read fr
   - level 40, count 1, 0% nothing: kgcDoom_LL_Weapon_SuperShotgun_Quality_02 (007777:kgcdoom.esm) LVLI
 …
 
-> sfs_run {"args": ["dialogue2", "kgcDoom_MQ01"]}
+> sfs_run {"args": ["dialogue", "kgcDoom_MQ01"]}
 Dialogue of kgcDoom_MQ01 (00759C:kgcdoom.esm) QUST, each topic and line from the version that wins in the load order, texts in English:
 99 topics, 130 lines.
 …
@@ -602,20 +602,20 @@ Combat / Death (1 topic):
   - kgcDoom_VT_Mitch (00B99C:kgcdoom.esm): "*gasp* Th--... Thank you..."; if GetStage(kgcDoom_MQ01 (00759C:kgcdoom.esm)) < 700   [00766B:kgcdoom.esm]
 …
 
-> sfs_run {"args": ["archive2", "atom74.esm"]}
+> sfs_run {"args": ["archive", "atom74.esm"]}
 Archives of atom74.esm: 2 archives, 477 files, 226.6 MB.
 | Archive | Files | Size | Kinds | Loose copies in Data |
 | :--- | ---: | ---: | :--- | ---: |
 | atom74 - main.ba2 | 235 | 15 MB | .mesh 80, .mat 52, .nif 43, .wem 18, .dlstrings 9, .ilstrings 9, … |  |
 | atom74 - textures.ba2 | 242 | 211.6 MB | .dds 242 |  |
 
-> sfs_run {"args": ["archive2", "all", "find", "atom74mk2_receiver"]}
+> sfs_run {"args": ["archive", "all", "find", "atom74mk2_receiver"]}
 Files matching "atom74mk2_receiver" in all archives in Data (457 archives, 1,894,720 files, 161.07 GB): 1.
 | Archive | File | Size | Loose copy in Data |
 | :--- | :--- | ---: | :--- |
 | atom74 - main.ba2 | meshes\weapons\atom74\atom74mk2_receiver.nif | 14 KB |  |
 
-> sfs_run {"args": ["archive2", "SFBGS007.esm", "grep", "MGoulet_Pattern05_Test.mat"]}
+> sfs_run {"args": ["archive", "SFBGS007.esm", "grep", "MGoulet_Pattern05_Test.mat"]}
 "MGoulet_Pattern05_Test.mat" in the files of SFBGS007.esm (29 files, 100.1 MB inflated, in 1 archive): 8 hits in 1 file.
 Estimated before reading: 29 files, 100.1 MB, about 0.2 s. The search took 0.0 s for 29 files, 100.1 MB.
 | Where | File | Offset | Text around it |
@@ -623,7 +623,7 @@ Estimated before reading: 29 files, 100.1 MB, about 0.2 s. The search took 0.0 s
 | SFBGS007 - Main.ba2 | materials\creations\sfbgs007\materialsbeta.cdb | 40,464,496 | Data\Materials\Test\Test\«MGoulet_Pattern05_Test.mat»_Material2 |
 …
 
-> sfs_run {"args": ["archive2", "darkstar.esm", "encoding", "--ext", "strings,dlstrings,ilstrings"]}
+> sfs_run {"args": ["archive", "darkstar.esm", "encoding", "--ext", "strings,dlstrings,ilstrings"]}
 How the files of darkstar.esm (files .dlstrings, .ilstrings, .strings) (27 files, 5.8 MB, in 1 archive) are written: 21 ASCII only, 3 Windows-1252, 3 mixed UTF-8 and Windows-1252.
 The string tables' 318,276 strings: 290,351 ASCII, 101 UTF-8, 27,824 Windows-1252 (a string that is valid UTF-8 counts as UTF-8).
 Estimated before reading: 27 files, 5.8 MB, about 0.2 s. The reading took 0.0 s for 27 files, 5.8 MB.
@@ -657,7 +657,7 @@ The world link index is made only when you ask for it (indexes build world, or t
 | world | 0 bytes | 0 of 119 plugins with world data (not asked for) | not built | about 16 s on 8 cores and up to 0.6 GB (8,752,362 world records of all 119 plugins with world data) | sfs_refs into world data (cells, placed objects, navmeshes, terrain) in a fraction of a second, and sfs_query's Links WHERE ToKey = '…' rows from world records |
 …
 
-> sfs_run {"args": ["scripts2", "atom74.esm"]}
+> sfs_run {"args": ["scripts", "atom74.esm"]}
 Scripts of atom74.esm: 2 scripts, 95 lines, from atom74 - main.ba2 (2).
 On records: 2 of the 2 scripts are attached by 2 records of the plugin; none is attached to nothing. 2 records with scripts among 317 looked at.
 Code that reaches records without a link in a record, and the records it hands out: 27 calls in 2 scripts (AddForm on a script property 26, AddPerk on a script property 1), among the 2 compiled scripts read. 27 of them hand out a record named in a script property (a link the record holds), each with the value the plugin's records that attach the script give it.
@@ -667,15 +667,15 @@ Code that reaches records without a link in a record, and the records it hands o
 | Fragments:Quests:QF_ccAtom74_LLInjection_Uniq_01000A1E | 22 | atom74 - main.ba2 | 1: ccAtom74_LLInjection_Uniques (000A1E:atom74.esm) QUST |
 …
 
-> sfs_run {"args": ["scripts2", "atom74.esm", "--find", "AddForm"]}
+> sfs_run {"args": ["scripts", "atom74.esm", "--find", "AddForm"]}
 Lines of the scripts of atom74.esm that contain "AddForm": 26 in 2 scripts (2 scripts, 95 lines looked at).
 | Script | Line | Text |
 | :--- | ---: | :--- |
 | Fragments:Quests:QF_ccAtom74_LLInjection_010008DF | 43 | PLL_Weapon_Ranged_OldEarth_NoM1919.AddForm(PLL_Weapon_ccAtom74 as Form, 22, 1) |
 …
 ```
-- **`scripts2` needs Champollion** (the Papyrus decompiler) the first time it meets a plugin's scripts: in `tools\champollion` of the SFSearch home, or named by `champollion` in `sfsearch.json`, or by the `SFSEARCH_CHAMPOLLION` variable. The sources are then kept under `kept\scripts` in the home, so a later call needs no decompiler.
-- **`sources2` doesn't read script code.** An item a script adds through a FormID it builds itself leaves no link in a record; the note says so.
+- **`scripts` needs Champollion** (the Papyrus decompiler) the first time it meets a plugin's scripts: in `tools\champollion` of the SFSearch home, or named by `champollion` in `sfsearch.json`, or by the `SFSEARCH_CHAMPOLLION` variable. The sources are then kept under `kept\scripts` in the home, so a later call needs no decompiler.
+- **`sources` doesn't read script code.** An item a script adds through a FormID it builds itself leaves no link in a record; the note says so.
 - **Add-on commands** (a `.dll` in `extensions\` of the SFSearch home) run by their name: `{"args": ["<Command>", …]}`, or `<AddOn>.<Command>` when two add-ons share a name.
 
 ## sfs_job and sfs_status
@@ -684,7 +684,7 @@ Lines of the scripts of atom74.esm that contain "AddForm": 26 in 2 scripts (2 sc
 ```text
 > sfs_status {}
 …
-Header index: complete. 370 plugins in Data (224 loaded), 12,217,439 records, 480.6 MB of segments; checked against the files in 70 ms. 9 plugin(s) have problems (loadorder2 problems lists them).
+Header index: complete. 370 plugins in Data (224 loaded), 12,217,439 records, 480.6 MB of segments; checked against the files in 70 ms. 9 plugin(s) have problems (loadorder problems lists them).
 Link index: complete. 370 of 370 plugins have a link file: 17,050,052 links, 1,413,847 in-game names, 309.5 MB.
 Kept indexes: header 480.7 MB, links 309.5 MB, world none (made only when asked: indexes build world) in C:\Modding\SFSearch\SFSearch\indexes; kept between service starts (keepStartupIndexes), so a start reuses them. indexes shows them; indexes drop all deletes them (sfs_run).
 Scratch folder: C:\Modding\SFSearch\SFSearch\scratch, 0 bytes in 0 file(s). The service empties it at every start; everything in it is made again when needed.

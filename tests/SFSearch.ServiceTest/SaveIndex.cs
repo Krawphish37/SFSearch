@@ -14,7 +14,7 @@ namespace SFSearch.ServiceTest;
 ///   1. sfs_refs with world "save_index" (a tool call, as the MCP server sends it) answers now, from the bytes, and says
 ///      the index is being made; the indexer lane then makes it (one world link file, the plugin kept in wanted.txt);
 ///   2. the same question again answers from it, with the same rows;
-///   3. after indexes drop world, query2 --allow-heavy=save-index over Links WHERE ToKey = '…' answers, saves the index
+///   3. after indexes drop world, query --allow-heavy=save-index over Links WHERE ToKey = '…' answers, saves the index
 ///      again, and the same query then takes the world rows from it;
 ///   4. allow_heavy "save_index" where no index helps (a count of statics) runs as a yes and says no index is made;
 ///   5. without the third answer, nothing is made;
@@ -86,14 +86,14 @@ public static partial class T
                 second.Code == 0 && secondText.Contains("from the world link index of 1 plugin") && !secondText.Contains("by its bytes") && Rows(secondText).SequenceEqual(firstRows),
                 $"{secondMs} ms; {Line(secondText, "Searched:")}; rows the same: {Rows(secondText).SequenceEqual(firstRows)}");
 
-            // 3. query2 --allow-heavy=save-index over Links WHERE ToKey (a command line through the service)
+            // 3. query --allow-heavy=save-index over Links WHERE ToKey (a command line through the service)
             var drop = await Call(Cmd("indexes", "drop", "world"));
             string sql = $"SELECT FromType, Field, count(*) AS N FROM Links WHERE ToKey = '{key}' GROUP BY FromType, Field;";
             before = NewLog(logDir, 0).Length;
-            var q1 = await Call(Cmd("query2", sql, "--allow-heavy=save-index"));
+            var q1 = await Call(Cmd("query", sql, "--allow-heavy=save-index"));
             (made, ms) = await WaitForWorldFile();
-            var q2 = await Call(Cmd("query2", sql));
-            Check("saveindex: query2 --allow-heavy=save-index answers, saves the world link index, and the same query then takes the world rows from it",
+            var q2 = await Call(Cmd("query", sql));
+            Check("saveindex: query --allow-heavy=save-index answers, saves the world link index, and the same query then takes the world rows from it",
                 drop.Code == 0 && q1.Code == 0 && q1.Out.Contains("| PlacedObject | Base | 30 |") && q1.Out.Contains("Saving the world link index of j32_world.esm")
                     && made && q2.Code == 0 && q2.Out.Contains("| PlacedObject | Base | 30 |") && q2.Out.Contains("came from the world link index of 1 plugin"),
                 $"{Line(q1.Out, "| PlacedObject")}; {Line(q1.Out, "[notes] Saving")}; made in {ms} ms: {made}; then {Line(q2.Out, "[notes] Links WHERE ToKey")}");
@@ -101,7 +101,7 @@ public static partial class T
             // restart, so that the scratch tables the reads above made are gone; the index is kept)
             await RunWith(env, "Service", "stop");
             (ok, _, log) = await StartAndSettle(env);
-            var q3 = await Call(Cmd("query2", $"SELECT FromType, Field, count(*) AS N FROM Links WHERE ToKey = '{key}' AND FromType = 'PlacedObject' GROUP BY Field;"));
+            var q3 = await Call(Cmd("query", $"SELECT FromType, Field, count(*) AS N FROM Links WHERE ToKey = '{key}' AND FromType = 'PlacedObject' GROUP BY Field;"));
             Check("saveindex: with the index, FromType = 'PlacedObject' AND ToKey reads only the placed objects that link to it, not the type whole",
                 ok && q3.Code == 0 && q3.Out.Contains("| PlacedObject | Base | 30 |") && q3.Out.Contains("came from the world link index of 1 plugin: 30 record(s) (PlacedObject), read alone") && !Regex.IsMatch(q3.Out, @"read [^;\n]*PlacedObject \(\d+\) from"),
                 $"{Line(q3.Out, "| PlacedObject")}; {Line(q3.Out, "[cost]")}");

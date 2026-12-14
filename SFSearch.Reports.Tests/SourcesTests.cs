@@ -261,7 +261,7 @@ static class SourcesTests
     /// B); a gun in B only (it doesn't reach A's quest: A adds to B, it doesn't hold B); a chain C, D, E; a cycle X, Y;
     /// an AddToList that names a weapon (no hop). Then every form list that wins in the load order, read through
     /// Mutagen: the lists SFSearch reads from the bytes as adding to each other are Mutagen's, and every list added to
-    /// has the entries the game gives it (its own, then its adders', followed on). Then sources2 on a real plugin whose
+    /// has the entries the game gives it (its own, then its adders', followed on). Then sources on a real plugin whose
     /// items reach a list through AddToList.
     /// </summary>
     public static string AddToList(Ctx ctx)
@@ -402,7 +402,7 @@ static class SourcesTests
             parts.Add($"injector paths: bubhorizon.esm's quest with an adder to {targetsList}: {faked.Targets.Count} target lists (one more, {extra}), \"{faked.How}\"");
         }
 
-        // ---- sources2 on a real plugin whose weapons reach a list through AddToList
+        // ---- sources on a real plugin whose weapons reach a list through AddToList
         var real = Real.FirstOrDefault(r => s.Index.Plugin(r.Plugin) is { Order.Enabled: true });
         if (real.Plugin == null) parts.Add("no real plugin of the list in the load order: skipped");
         else
@@ -683,7 +683,7 @@ static class SourcesTests
     /// plugins and pxc_aa_pdw27_redux.esm, and PXC:FormInjection_PX2 (an array of structs pairing an item form list with a
     /// form list of target lists). On every quest of those plugins that attaches one of these scripts, for each item form
     /// list it holds: the lists ScriptLinks names (what refs and sources use) are exactly the lists in the paired form
-    /// lists, read through Mutagen on each record as the game uses it; and every source sources2 gives through such a
+    /// lists, read through Mutagen on each record as the game uses it; and every source sources gives through such a
     /// quest names those lists, found in the code. Then made scripts: an AddForm in another script's function.
     /// </summary>
     public static string FormListInjectors(Ctx ctx)
@@ -749,7 +749,7 @@ static class SourcesTests
                         if (what == "sources") lists += want.Count;
                     }
                 }
-                // sources2: every source through this quest is the code's, and names the lists of the item form list it comes through
+                // sources: every source through this quest is the code's, and names the lists of the item form list it comes through
                 var answer = new SourcesReport(s).Sources(plugin, new SourcesOptions { Dependents = false, Signatures = new[] { "WEAP", "ARMO", "ALCH", "MISC", "BOOK", "AMMO" } });
                 ctx.WriteReport($"sources-formlists-{plugin}.txt", answer.ToText(new ReportTextOptions { Detail = true, MaxChars = int.MaxValue }));
                 // (the quest's other scripts' properties that hold an item aren't these injectors': passed over)
@@ -798,7 +798,7 @@ static class SourcesTests
     /// GAPS S70: "what points at this" comes from a byte search for each record the walk asks about, and only the
     /// records that hold its FormID are read through Mutagen (<see cref="ByteBackLinks"/>, the default); the vendors are
     /// told from the factions' and chests' bytes first, and Mutagen reads only the ones a container needs. Each call is
-    /// asked twice: with the scan of every record (<see cref="ScanBackLinks"/>, what sources2 --scan uses) and with the
+    /// asked twice: with the scan of every record (<see cref="ScanBackLinks"/>, what sources --scan uses) and with the
     /// default. The items' answers must be the same, line for line and in JSON; the default must read a small part of
     /// what the scan reads, and DarkStar_Mk2_AA99's container (no vendor's) must cost no read of a faction through Mutagen.
     /// </summary>
@@ -863,13 +863,13 @@ static class SourcesTests
     /// (<see cref="ScriptLinks.CalledScripts(PexFile)"/>) is among the scripts the instructions call. (2) The scripts on
     /// Starfield.esm's records that hold Eon (0476C4:Starfield.esm), their parents, and the injectors of the other tests,
     /// each looked up as sources does (<see cref="ScriptInjections.Of"/>), give the same injections as the whole reading
-    /// of the script, its parents and the scripts they call, as it was before. (3) sources2 of Eon: its script code takes
+    /// of the script, its parents and the scripts they call, as it was before. (3) sources of Eon: its script code takes
     /// under 1 s (4.0 s before, on a quiet PC).
     /// </summary>
     public static string InjectorSpeed(Ctx ctx)
     {
         var s = ctx.Session;
-        // ---- (3) Eon in sources2, first: no script read yet in this process
+        // ---- (3) Eon in sources, first: no script read yet in this process
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var eon = new SourcesReport(s).Sources(Made.Game, new SourcesOptions { Item = "0476C4:Starfield.esm", Dependents = false });
         string cost = string.Join("; ", eon.Read);
@@ -877,7 +877,7 @@ static class SourcesTests
         Check(m.Success, $"Eon: no script code in the cost line: {cost}");
         long ms = long.Parse(m.Groups[3].Value.Replace(",", ""), CultureInfo.InvariantCulture);
         Check(ms < 1000, $"Eon: the script code took {N(ms)} ms (4,000 before S83): {m.Value}");
-        string eonPart = $"Eon (sources2 Starfield.esm --only, {clock.Elapsed.TotalSeconds:F1} s, first in the process): the code of {m.Groups[1].Value} scripts in {N(ms)} ms ({m.Groups[2].Value} read from their files)";
+        string eonPart = $"Eon (sources Starfield.esm --only, {clock.Elapsed.TotalSeconds:F1} s, first in the process): the code of {m.Groups[1].Value} scripts in {N(ms)} ms ({m.Groups[2].Value} read from their files)";
 
         // ---- (1) the rule, on every compiled script of every archive that holds one
         int scripts = 0, addForms = 0, follows = 0, unreadable = 0;

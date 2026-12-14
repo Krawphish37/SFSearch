@@ -45,7 +45,7 @@ public static partial class T
         Check("structured: error with its fix", r.Code == 1 && r.Failure?.Fix == "ask for something else." && r.Failure.Message == "Error: the test asked for a failure. Fix: ask for something else.", r.Failure?.Message ?? "(none)");
         var classic = await Call(Cmd("__test", "fail"));
         Check("old form: the same error is one line in out", classic.Out.TrimEnd() == "Error: the test asked for a failure. Fix: ask for something else." && classic.Failure == null && classic.Code == 1);
-        r = await Call(Parts("loadorder2", "plugin", "nosuch.esm"));
+        r = await Call(Parts("loadorder", "plugin", "nosuch.esm"));
         Check("structured: the error of a verb", r.Code == 2 && r.Failure != null && r.Failure.Message.StartsWith("Error: ") && r.Failure.Message.Contains("nosuch.esm") && r.Failure.Fix != null, r.Failure?.Message ?? "(none)");
         r = await Call(Parts("Names", "000CF2"));
         Check("structured: an older command's name (removed in 2.0) points at its verb", r.Code == 2 && r.Failure != null && r.Failure.Message.Contains("removed in 2.0") && r.Failure.Message.Contains("Fix: use find"), r.Failure?.Message ?? "(none)");
@@ -103,7 +103,7 @@ public static partial class T
 
         // A verb's long answer, with the tool's own row and character limits raised so only the service cuts it. The
         // [source] and [cost] lines after the table differ between two runs: the table is compared
-        string[] longAsk = ["query2", "darkstar.esm", "SELECT FormKey, EditorID, Sig FROM Forms ORDER BY FormKey LIMIT 1500;", "--rows", "1500", "--max-chars", "1000000"];
+        string[] longAsk = ["query", "darkstar.esm", "SELECT FormKey, EditorID, Sig FROM Forms ORDER BY FormKey LIMIT 1500;", "--rows", "1500", "--max-chars", "1000000"];
         var realWhole = await Call(Cmd(longAsk));
         static string Table(string text) => string.Join("\n", text.Replace("\r", "").Split('\n').Where(l => l.StartsWith('|')));
         sb.Clear(); pages = 0;
@@ -121,10 +121,10 @@ public static partial class T
         Directory.CreateDirectory(Path.Combine(expected, "sub", "deeper"));
         File.WriteAllText(Path.Combine(expected, "sub", "deeper", "file.bin"), new string('x', 100000));
         // The SQL layer's tables (scratch\query), and a file beside them
-        var sqlAsk = await Call(Cmd("query2", "atom74.esm", "SELECT count(*) FROM Weapon;"));
+        var sqlAsk = await Call(Cmd("query", "atom74.esm", "SELECT count(*) FROM Weapon;"));
         string queryDir = Path.Combine(expected, "query");
         int queryFiles = Directory.Exists(queryDir) ? Directory.GetFiles(queryDir, "*", SearchOption.AllDirectories).Length : 0;
-        Check("scratch: query2's tables are made in scratch\\query", sqlAsk.Code == 0 && queryFiles > 0, $"exit {sqlAsk.Code}; {queryFiles} file(s) in {queryDir}");
+        Check("scratch: query's tables are made in scratch\\query", sqlAsk.Code == 0 && queryFiles > 0, $"exit {sqlAsk.Code}; {queryFiles} file(s) in {queryDir}");
         if (Directory.Exists(queryDir)) File.WriteAllText(Path.Combine(queryDir, "left-by-test.txt"), "x");
         // Outside the scratch folder: what was in it before the restart, for 'scratch-after-restart'
         File.WriteAllLines(Path.Combine(Home, "left-by-test-in-scratch.txt"), Directory.GetFiles(expected, "*", SearchOption.AllDirectories));
@@ -152,7 +152,7 @@ public static partial class T
             left.Contains(".sfsearch-scratch") && before.Length >= 4 && survived.Length == 0 && old.Length == 0 && line.Contains("emptied at start"),
             $"{before.Length} file(s) were in scratch before the restart, {survived.Length} of them still there; {files.Length} file(s) now, {old.Length} made before this service started; left: {string.Join(", ", left)}; status: {line}");
         var tables = Directory.Exists(Path.Combine(dir, "query")) ? Directory.GetFiles(Path.Combine(dir, "query"), "*", SearchOption.AllDirectories).Where(f => File.GetLastWriteTime(f) < started).ToArray() : [];
-        Check("scratch: none of query2's tables outlives a service start", tables.Length == 0, $"{tables.Length} file(s) from before the start in scratch\\query");
+        Check("scratch: none of query's tables outlives a service start", tables.Length == 0, $"{tables.Length} file(s) from before the start in scratch\\query");
     }
 
     // ================================================================ The heavy lane

@@ -57,7 +57,7 @@ public interface ISearchPage
     string ItemNoun { get; }
 }
 
-/// <summary>What <c>archive2 grep</c> looks for, and where.</summary>
+/// <summary>What <c>archive grep</c> looks for, and where.</summary>
 public sealed class GrepOptions
 {
     /// <summary>The text (letter case doesn't count), or a .NET regular expression with <see cref="Regex"/>.</summary>
@@ -164,7 +164,7 @@ public sealed class GrepPlan : IDisposable
     public double PatternMBps => PatternSeconds > 0 ? PatternBytes / 1048576.0 / PatternSeconds : 0;
 
     /// <summary>One line for the heavy gate and the answer: what the search covers.</summary>
-    public string What => $"archive2 {Verb} over {Plural(Files, "file")} ({ArchiveStore.SizeText(Bytes)} {(Verb == "grep" ? "inflated" : "to read")}) in {Plural(Archives, "archive")}" +
+    public string What => $"archive {Verb} over {Plural(Files, "file")} ({ArchiveStore.SizeText(Bytes)} {(Verb == "grep" ? "inflated" : "to read")}) in {Plural(Archives, "archive")}" +
         (LooseFiles > 0 ? $" and {Plural(LooseFiles, "loose file")}" : "") + (Start > 0 ? $", from file {N(Start + 1)} of {N(Items.Count)}" : "");
 
     public void Dispose()
@@ -1272,7 +1272,7 @@ public sealed class GrepTally
     internal void Add(long read, GrepFile? f) { Files++; Bytes += read; if (f != null) { FilesWithHits++; Hits += f.Count; } }
 }
 
-/// <summary><c>archive2 grep --count</c>: the hits and the files that hold them, per kind of file (and per archive),
+/// <summary><c>archive grep --count</c>: the hits and the files that hold them, per kind of file (and per archive),
 /// over the whole scope. Answers "how many of the game's meshes name this" without paging through the hits.</summary>
 public sealed class GrepCountAnswer : ReportAnswer
 {
@@ -1369,11 +1369,11 @@ public sealed partial class ArchiveReport
     /// </summary>
     public GrepPlan PlanGrep(string target, GrepOptions options)
     {
-        if (string.IsNullOrEmpty(options.Text)) throw new ReportException("no text was given to look for", "archive2 <plugin | file.ba2 | all> grep <text>");
+        if (string.IsNullOrEmpty(options.Text)) throw new ReportException("no text was given to look for", "archive <plugin | file.ba2 | all> grep <text>");
         return Plan(target, options, new ArchiveGrep.Matcher(options.Text, options.Regex), "grep");
     }
 
-    /// <summary>The files <c>archive2 encoding</c> reads, and its cost, worked out as for a search (<see cref="PlanGrep"/>):
+    /// <summary>The files <c>archive encoding</c> reads, and its cost, worked out as for a search (<see cref="PlanGrep"/>):
     /// the same scope (<see cref="GrepOptions.Extensions"/>, <see cref="GrepOptions.Folders"/>, the loose files); the text isn't used.</summary>
     public GrepPlan PlanEncodings(string target, GrepOptions options) => Plan(target, options, null, "encoding");
 

@@ -17,8 +17,16 @@ namespace SFSearch
         /// <summary>The caller's working folder, taken before the program's own is set to the home.</summary>
         public static string CallerCwd { get; private set; } = Directory.GetCurrentDirectory();
 
-        /// <summary>SFSearch's home: SFSEARCH_HOME, else the folder with SFSearch.csproj above the program.</summary>
+        /// <summary>SFSearch's home: SFSEARCH_HOME, else the folder above the program with SFSearch.csproj (built from source)
+        /// or with sfsearch.home (a download).</summary>
         public static string Dir { get; private set; } = Directory.GetCurrentDirectory();
+
+        /// <summary>The file that marks a download's home folder (the folder above bin\). A download has no source, so the
+        /// program is never rebuilt there.</summary>
+        public const string HomeMarker = "sfsearch.home";
+
+        /// <summary>True when this is a download: the home has sfsearch.home and no SFSearch.csproj.</summary>
+        public static bool IsDownload => File.Exists(Path.Combine(Dir, HomeMarker)) && !File.Exists(Path.Combine(Dir, "SFSearch.csproj"));
 
         /// <summary>Finds the home and makes it the program's working folder, so relative files of SFSearch's own resolve the same from anywhere.</summary>
         public static void Pin()
@@ -31,7 +39,7 @@ namespace SFSearch
                 var dir = new DirectoryInfo(AppContext.BaseDirectory);
                 while (dir != null)
                 {
-                    if (File.Exists(Path.Combine(dir.FullName, "SFSearch.csproj"))) { home = dir.FullName; break; }
+                    if (File.Exists(Path.Combine(dir.FullName, "SFSearch.csproj")) || File.Exists(Path.Combine(dir.FullName, HomeMarker))) { home = dir.FullName; break; }
                     dir = dir.Parent;
                 }
             }

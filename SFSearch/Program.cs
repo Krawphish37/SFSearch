@@ -159,11 +159,12 @@ namespace SFSearch
 
         /// <summary>
         /// The older commands, removed in 2.0, each with what answers it now (the verb, and how to ask). An old script that
-        /// still calls one gets one line, Error: ... Fix: use ..., and exit code 2, not "no such command".
+        /// still calls one gets one line, Error: ... Fix: use ..., and exit code 2, not "no such command". Twelve older
+        /// names (Query, Check, Refs, LoadOrder, Leveled, Dialogue, Sources, Scripts, Changes, Archive, Materials, Assets)
+        /// aren't here: they are verbs again since the 2 came off query2 and the rest (Engine\EngineCommands.cs).
         /// </summary>
         public static readonly IReadOnlyDictionary<string, string> Retired = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["query"] = "query2 <plugin> \"<SQL>;\" (sfs_query: typed views per record type, 'describe <Type>' lists the columns; Query --loadorder is query2 --scope winners or versions)",
             ["q"] = "saved run <name> plugin=<plugin> (sfs_saved; 'saved list' lists the stored queries)",
             ["fields"] = "describe <Type> (sfs_describe)",
             ["inspect"] = "record <record> --plugin <plugin> (sfs_record; --view fields for every field)",
@@ -171,28 +172,17 @@ namespace SFSearch
             ["read"] = "record <record> --plugin <plugin> --view raw (sfs_record)",
             ["list"] = "find --type <Type> --in <plugin> (sfs_find)",
             ["diff"] = "compare records <plugin a> <record> <plugin b> [<record b>] (sfs_compare; or two FormKeys: compare records <FormKey> <FormKey>)",
-            ["check"] = "check2 <plugin> (sfs_check; --what itm, assets, materials, roundtrip or all)",
-            ["header"] = "loadorder2 plugin <plugin> (sfs_loadorder)",
-            ["stats"] = "loadorder2 plugin <plugin> (sfs_loadorder)",
+            ["header"] = "loadorder plugin <plugin> (sfs_loadorder)",
+            ["stats"] = "loadorder plugin <plugin> (sfs_loadorder)",
             ["delta"] = "compare plugin_vs_masters <plugin> [<EditorID text, FormKey or type>] (sfs_compare)",
             ["names"] = "find <FormID or EditorID> (sfs_find)",
-            ["refs"] = "refs2 <record> (sfs_refs; --world for placed references and navmeshes)",
             ["conflicts"] = "compare versions <record> (sfs_compare)",
-            ["loadorder"] = "loadorder2 (sfs_loadorder; loadorder2 problems for mismatched overrides and late masters)",
-            ["leveled"] = "leveled2 <list> (through sfs_run)",
-            ["dialogue"] = "dialogue2 <quest or topic> (through sfs_run)",
-            ["sources"] = "sources2 <plugin> (through sfs_run)",
-            ["scripts"] = "scripts2 <plugin> (through sfs_run)",
-            ["changes"] = "changes2 (through sfs_run; also loadorder2 changes)",
-            ["archive"] = "archive2 <plugin, .ba2 or all> (through sfs_run)",
-            ["materials"] = "materials2 <plugin> (through sfs_run), or check2 <plugin> --what materials",
-            ["assets"] = "assets2 <plugin> (through sfs_run), or check2 <plugin> --what assets",
             ["plugindiff"] = "compare plugins <old plugin> <new plugin> (sfs_compare; --match editorid for a mod whose FormIDs moved)",
-            ["live"] = "record <record> --plugin <plugin> (sfs_record: --view raw for subrecords, --view versions for the chain; refs2 <record> for --refs and --links)",
+            ["live"] = "record <record> --plugin <plugin> (sfs_record: --view raw for subrecords, --view versions for the chain; refs <record> for --refs and --links)",
             ["livescancheck"] = "nothing: it checked a scan against the older commands' tables, and both are gone. record <record> --view evidence shows a record's bytes",
-            ["add"] = "nothing: query2 and record read every record type by themselves",
-            ["verifydb"] = "record <record> --view verify (sfs_record), or check2 <plugin> --what roundtrip",
-            ["losscheck"] = "check2 <plugin> --what roundtrip (sfs_check)",
+            ["add"] = "nothing: query and record read every record type by themselves",
+            ["verifydb"] = "record <record> --view verify (sfs_record), or check <plugin> --what roundtrip",
+            ["losscheck"] = "check <plugin> --what roundtrip (sfs_check)",
             ["buildcache"] = "nothing: SFSearch keeps no databases; every verb reads the plugin files live",
             ["databases"] = "indexes (through sfs_run: what SFSearch keeps on disk, each index's size and age, and how to drop it; sfs_status for the service)",
             ["session"] = "Service start | stop | restart | status | config",
@@ -213,7 +203,7 @@ namespace SFSearch
             var verbs = Engine.EngineCommands.Verbs.Select(v => v.Verb).ToList();
             var others = new[] { "Service", "SetData", "Version", "Extensions" };
             var near = SFSearch.SchemaGen.NearNames.Pick(name, verbs.Concat(others).Concat(Extensions.CommandNames()).Distinct(StringComparer.OrdinalIgnoreCase),
-                v => new[] { v, v.TrimEnd('2') }, 4, always: false);
+                v => new[] { v }, 4, always: false);
             near = near.OrderBy(v => verbs.Contains(v) ? 0 : 1).ToList();
             Service.JobContext.Fail($"there is no verb or command named '{name}'",
                 (near.Count > 0 ? SFSearch.SchemaGen.NearNames.Fix(near) + ". " : "") + "'SFSearch --help' lists the verbs", 2);
@@ -236,8 +226,9 @@ Other:
   Version
   Extensions         List the add-ons in the extensions folder and their commands
 
-The older commands (Query, Names, Refs, Check, Inspect, LoadOrder and the rest) were removed in 2.0. Each old name
-answers with the verb to use instead; the verbs whose name ends in 2 are the ones that replaced a command of the plain name.");
+The older commands of SFSearch 1.x (Names, Inspect, Delta, Conflicts and the rest) were removed in 2.0. An old name
+that no verb has now answers with the verb to use instead. From 2.0 to 2.6.0 twelve verbs were written with a 2 at the
+end (query2, refs2, check2, loadorder2, ...): those names still run the verb.");
             foreach (var line in Extensions.HelpLines()) Console.WriteLine(line);
         }
     }

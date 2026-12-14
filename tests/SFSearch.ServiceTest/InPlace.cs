@@ -6,7 +6,7 @@ public static partial class T
     /// A plugin copy changed in place, keeping its size and its date (fix list C16): one EditorID in the middle of the
     /// file is overwritten with another of the same length, and the file's date is put back. The quick stamp (size, date,
     /// the first and last 64 KB) can't see that; the header index's content key can, once the index hashes the file again
-    /// (its sweep, `__index sweep`). query2's tables follow the same content key, so after the sweep query2 must see the
+    /// (its sweep, `__index sweep`). query's tables follow the same content key, so after the sweep query must see the
     /// new name, and after the file is put back (and swept again) the old one. With no service. (Until 2.0 this asked
     /// the older Query command, removed with the older commands.)
     /// The copy must be in a test Data folder (SFSEARCH_DATA): the game's Data folder is never written.
@@ -46,9 +46,9 @@ public static partial class T
         string sql = $"SELECT EditorID FROM Forms WHERE EditorID IN ('{Old}', '{New}');";
         async Task<string> Ask(string step)
         {
-            var (o, e, code) = await RunExe(Exe, ["query2", plugin, sql]);
+            var (o, e, code) = await RunExe(Exe, ["query", plugin, sql]);
             string got = o.Contains(New) ? New : o.Contains(Old) ? Old : $"(neither: exit {code} {Cut((o + e).Trim())})";
-            Say($"{step}: query2 reads {got}");
+            Say($"{step}: query reads {got}");
             return got;
         }
         async Task Sweep() { var (o, _, _) = await RunExe(Exe, ["__index", "sweep"]); Say("  " + Cut(o.Trim())); }
@@ -62,11 +62,11 @@ public static partial class T
             File.SetLastWriteTimeUtc(copy, date);
             Check("inplace: the changed copy has the size and date of the old one", new FileInfo(copy).Length == original.Length && File.GetLastWriteTimeUtc(copy) == date);
             await Sweep();
-            Check("inplace: after the header index's sweep, query2 sees the change", await Ask("2. changed in place, swept") == New);
+            Check("inplace: after the header index's sweep, query sees the change", await Ask("2. changed in place, swept") == New);
             File.WriteAllBytes(copy, original);
             File.SetLastWriteTimeUtc(copy, date);
             await Sweep();
-            Check("inplace: put back and swept, query2 reads the old name again", await Ask("3. put back, swept") == Old);
+            Check("inplace: put back and swept, query reads the old name again", await Ask("3. put back, swept") == Old);
         }
         finally
         {

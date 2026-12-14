@@ -44,7 +44,7 @@ namespace SFSearch.Engine
               A plugin is a file name in Data or the path of a plugin file. A record is a FormKey, an EditorID, or a FormID with its plugin.
               --detail   every difference on a line of its own with both values, and the record header's own numbers
               --all      every row on one page, no cursor (for scripts)
-              --world    taken for check2's sake: compare always reads world data (cells, worldspaces, placed objects,
+              --world    taken for check's sake: compare always reads world data (cells, worldspaces, placed objects,
                          navmeshes); plugin_vs_masters says how many of the overrides are world records
               A translated text counts in every language: a language dropped or added, or no text against an empty one,
               is a change of that field. A field that is the same value written another way is listed too, and says so.
@@ -105,11 +105,11 @@ namespace SFSearch.Engine
         {
             try { Run(a, answer); }
             catch (CompareException e) { Fail(answer, e.Message, e.Fix); }
-            catch (RecordException e) { answer.Fail(e.Message.Split('\n')[0], "ask again; loadorder2 problems lists what is wrong with a plugin"); }
+            catch (RecordException e) { answer.Fail(e.Message.Split('\n')[0], "ask again; loadorder problems lists what is wrong with a plugin"); }
             catch (FileNotFoundException e) { answer.Fail(e.Message.Split('\n')[0], "set the Data folder with SetData, or the SFSEARCH_DATA environment variable"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
             {
-                answer.Fail($"the comparison couldn't be made ({e.Message.Split('\n')[0].TrimEnd('.')})", "ask again; if it stays, loadorder2 problems shows which plugin is at fault");
+                answer.Fail($"the comparison couldn't be made ({e.Message.Split('\n')[0].TrimEnd('.')})", "ask again; if it stays, loadorder problems shows which plugin is at fault");
             }
             catch (Exception e) when (e is not OutOfMemoryException and not StackOverflowException and not System.Threading.ThreadAbortException)
             {
@@ -124,7 +124,7 @@ namespace SFSearch.Engine
         static void Fail(EngineAnswer answer, string what, string? fix)
         {
             // A name that fits several records: the library lists them in its message. It stays one line.
-            answer.Fail(what.Replace("\r", "").Replace("\n", "; "), fix ?? "check the names: find shows what a FormID or EditorID is, loadorder2 lists the plugins");
+            answer.Fail(what.Replace("\r", "").Replace("\n", "; "), fix ?? "check the names: find shows what a FormID or EditorID is, loadorder lists the plugins");
         }
 
         static bool IsFormKey(string? text) => text != null && HeaderIndex.TryParseFormKey(text.Trim(), out var owner, out _)

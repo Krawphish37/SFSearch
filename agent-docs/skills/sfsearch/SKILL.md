@@ -44,15 +44,15 @@ Each example call was run as written. `references/research.md` shows what the to
 | Is this plugin built right? | `sfs_check` | `{"plugin": "atom74.esm"}` |
 | How many overrides change nothing (ITMs)? | `sfs_check` | `{"plugin": "darkstar.esm", "what": "itm"}` |
 | Are the meshes and other files there? The textures behind the materials? | `sfs_check` | `{"plugin": "atom74.esm", "what": "assets"}`, `"what": "materials"` |
-| What is this material made of (layers, texture sets, textures, parent), compiled or a `.mat` file, and which copy does the game use? Which materials (compiled and `.mat` files) use this texture? | `sfs_run` | `{"args": ["materials2", "--material", "materials\\water\\waterchoppylarge.mat"]}`, `{"args": ["materials2", "--texture", "textures\\water\\foamdefault_color.dds"]}`; add `"--all-paths"` when the answer says some materials' paths aren't told (a few seconds, once; then kept) |
+| What is this material made of (layers, texture sets, textures, parent), compiled or a `.mat` file, and which copy does the game use? Which materials (compiled and `.mat` files) use this texture? | `sfs_run` | `{"args": ["materials", "--material", "materials\\water\\waterchoppylarge.mat"]}`, `{"args": ["materials", "--texture", "textures\\water\\foamdefault_color.dds"]}`; add `"--all-paths"` when the answer says some materials' paths aren't told (a few seconds, once; then kept) |
 | Does Mutagen read and write this plugin without loss? | `sfs_check` | `{"plugin": "atom74.esm", "what": "roundtrip"}` |
-| How does the player get this item? | `sfs_run` | `{"args": ["sources2", "kgcdoom.esm", "--item", "kgcDoom_WEAP_SuperShotgun"]}` |
-| What can this leveled list give? | `sfs_run` | `{"args": ["leveled2", "kgcDoom_LL_Weapon_SuperShotgun_HighestQuality"]}` |
-| What do this quest's characters say? | `sfs_run` | `{"args": ["dialogue2", "kgcDoom_MQ01"]}` |
-| What is in a mod's archives? Which archive has this file? | `sfs_run` | `{"args": ["archive2", "atom74.esm"]}` |
-| Which mod's file names this material, texture, sound or script string (inside meshes, material databases, interface files, scripts)? | `sfs_run` | `{"args": ["archive2", "all", "grep", "textures\\common\\concrete", "--ext", "mat,cdb"]}`; it says the cost first, and over 10 s needs `"allow_heavy": true`; add `"--count"` for hits and files per kind of file instead of the hits |
-| How is a string table or text file written (UTF-8, Windows-1252, mixed, UTF-16)? Which strings aren't UTF-8? | `sfs_run` | `{"args": ["archive2", "darkstar.esm", "encoding", "--ext", "strings,dlstrings,ilstrings"]}`; `"--detail"` lists every string not in UTF-8 |
-| What do this mod's Papyrus scripts do? | `sfs_run` | `{"args": ["scripts2", "atom74.esm"]}` |
+| How does the player get this item? | `sfs_run` | `{"args": ["sources", "kgcdoom.esm", "--item", "kgcDoom_WEAP_SuperShotgun"]}` |
+| What can this leveled list give? | `sfs_run` | `{"args": ["leveled", "kgcDoom_LL_Weapon_SuperShotgun_HighestQuality"]}` |
+| What do this quest's characters say? | `sfs_run` | `{"args": ["dialogue", "kgcDoom_MQ01"]}` |
+| What is in a mod's archives? Which archive has this file? | `sfs_run` | `{"args": ["archive", "atom74.esm"]}` |
+| Which mod's file names this material, texture, sound or script string (inside meshes, material databases, interface files, scripts)? | `sfs_run` | `{"args": ["archive", "all", "grep", "textures\\common\\concrete", "--ext", "mat,cdb"]}`; it says the cost first, and over 10 s needs `"allow_heavy": true`; add `"--count"` for hits and files per kind of file instead of the hits |
+| How is a string table or text file written (UTF-8, Windows-1252, mixed, UTF-16)? Which strings aren't UTF-8? | `sfs_run` | `{"args": ["archive", "darkstar.esm", "encoding", "--ext", "strings,dlstrings,ilstrings"]}`; `"--detail"` lists every string not in UTF-8 |
+| What do this mod's Papyrus scripts do? | `sfs_run` | `{"args": ["scripts", "atom74.esm"]}` |
 | What values does this field take across plugins (zeros, top values, are they FormIDs, strings IDs or floats)? The unknown fields of a type? The GRUP headers? | `sfs_run` | `{"args": ["profile", "Planet.OrbitalData.Unknown1", "--in", "@official"]}`, `{"args": ["profile", "--unknown", "--type", "NPC_", "--in", "@official"]}`, `{"args": ["profile", "--groups", "--in", "kgcdoom.esm"]}` |
 | Which condition functions do the plugins use, how often, where? | `sfs_run` (census), `sfs_query` (rows) | `{"args": ["profile", "--conditions", "--in", "@official"]}`, `{"args": ["profile", "--conditions", "--function", "961", "--in", "@all"]}` (heavy: about 32 s and 78 s); `SELECT FormKey, Path, Param1 FROM Conditions WHERE Function = 961` |
 | What does a link field point at across plugins (record types, distinct targets, nulls, missing)? Which record types actually hold a subrecord? | `sfs_run` | `{"args": ["profile", "*.GroupedPackIn.HNAM", "--in", "@all", "--allow-heavy"]}`, `{"args": ["profile", "--subrecords", "STRD", "--in", "@official"]}` (about 10 s: asks first) |
@@ -60,8 +60,8 @@ Each example call was run as written. `references/research.md` shows what the to
 | What does a record type hold, how big, how linked (every subrecord with counts and bytes, links per field)? | `sfs_run` | `{"args": ["profile", "--subrecords", "*", "--type", "CELL", "--in", "Starfield.esm"]}` |
 | Which values does a subrecord take across plugins (which component kinds exist; a subrecord no field covers)? | `sfs_run` | `{"args": ["profile", "--subrecords", "BFCB", "--values", "--in", "@all", "--allow-heavy"]}` (about 20 s) |
 | Which subrecords are empty (no bytes), always or only sometimes; which have one length? | `sfs_run` | `{"args": ["profile", "--subrecords", "*", "--lengths", "--in", "@official", "--allow-heavy"]}` (about 20 s); one type: `--type SCEN` |
-| Which plugins store FormIDs oddly (past the master list, FE outside a Small plugin, FD outside a Medium one, own records in two forms)? | `sfs_run` | `{"args": ["profile", "--formids", "--in", "@all", "--allow-heavy"]}`; one plugin: `--in <plugin>`; `check2 <plugin>` names each record of a plugin that mixes its forms |
-| An add-on's command; any verb's full options | `sfs_run` | `{"args": ["help"]}`, `{"args": ["refs2", "--help"]}` |
+| Which plugins store FormIDs oddly (past the master list, FE outside a Small plugin, FD outside a Medium one, own records in two forms)? | `sfs_run` | `{"args": ["profile", "--formids", "--in", "@all", "--allow-heavy"]}`; one plugin: `--in <plugin>`; `check <plugin>` names each record of a plugin that mixes its forms |
+| An add-on's command; any verb's full options | `sfs_run` | `{"args": ["help"]}`, `{"args": ["refs", "--help"]}` |
 | A call came back "Still working on it (job …)" | `sfs_job` | `{"job": "<the job number>"}`; `"cancel": true` stops it |
 | Is the service healthy? Are the indexes ready? | `sfs_status` | `{}` |
 | What does SFSearch keep on disk, how big is it, and how does the user delete it? | `sfs_run` | `{"args": ["indexes"]}` (each index, its size, age, what it speeds up); `{"args": ["indexes", "drop", "all"]}` deletes them. Only indexes made from the plugin files are kept, never record data; `keepStartupIndexes` in sfsearch.json turns keeping them between starts off |
@@ -130,20 +130,20 @@ For scripts, and when the MCP tools aren't loaded:
 | Tool | Verb | | Tool | Verb |
 |---|---|---|---|---|
 | `sfs_find` | `find` | | `sfs_compare` | `compare` |
-| `sfs_record` | `record` | | `sfs_loadorder` | `loadorder2` |
-| `sfs_describe` | `describe` | | `sfs_check` | `check2` |
-| `sfs_query` | `query2` | | `sfs_saved` | `saved` |
-| `sfs_refs` | `refs2` | | `sfs_status`, `sfs_job` | `status`, `job` |
+| `sfs_record` | `record` | | `sfs_loadorder` | `loadorder` |
+| `sfs_describe` | `describe` | | `sfs_check` | `check` |
+| `sfs_query` | `query` | | `sfs_saved` | `saved` |
+| `sfs_refs` | `refs` | | `sfs_status`, `sfs_job` | `status`, `job` |
 
-The reports are verbs too: `leveled2`, `dialogue2`, `sources2`, `archive2`, `assets2`, `materials2`, `scripts2`, `changes2`, `profile`.
-- **A tool's arguments are the verb's options:** `max_chars` is `--max-chars`, a yes/no argument is a bare flag. The first words fill the main arguments: `record Eon --view versions`, `query2 kgcdoom.esm "SELECT …;"`, `saved run cobj plugin=kgcdoom.esm`.
+The reports are verbs too: `leveled`, `dialogue`, `sources`, `archive`, `assets`, `materials`, `scripts`, `changes`, `profile`.
+- **A tool's arguments are the verb's options:** `max_chars` is `--max-chars`, a yes/no argument is a bare flag. The first words fill the main arguments: `record Eon --view versions`, `query kgcdoom.esm "SELECT …;"`, `saved run cobj plugin=kgcdoom.esm`.
 - **`<verb> --help` shows a verb's options.** `--json` gives the answer's parts as one JSON object.
 - **Quote FormIDs** in a shell, and **end inline SQL with `;`**. Longer SQL goes in `--file q.sql` or `--stdin`.
-- **A verb whose name ends in `2`** replaced an older command of the plain name (`Query`, `Check`, `Refs`, …), removed in 2.0. The plain name only answers with a pointer to the verb.
-- Exit codes, the same for every verb: 0 an answer (also one with no rows); 1 an answer that is a failure of what was asked (`check2` found errors, a round trip differs, `compare records` with `expect` found another difference); 2 an error (the one line `Error: … Fix: …`); 7 "not run" (heavy work that wasn't allowed); 8 not enough memory free for heavy work that was allowed, or the PC ran short of memory while the command ran (ask again).
+- **A verb written with a `2` at the end** (`query2`, `refs2`, `check2`, `scripts2`, … in notes made for SFSearch 2.0 to 2.6.0) is the same verb: the `2` is gone, and the old spelling still runs.
+- Exit codes, the same for every verb: 0 an answer (also one with no rows); 1 an answer that is a failure of what was asked (`check` found errors, a round trip differs, `compare records` with `expect` found another difference); 2 an error (the one line `Error: … Fix: …`); 7 "not run" (heavy work that wasn't allowed); 8 not enough memory free for heavy work that was allowed, or the PC ran short of memory while the command ran (ask again).
 
 ## Where the old tools went
-The 25 older tools (`sfs_names`, `sfs_conflicts`, `sfs_delta`, `sfs_fields`, `sfs_q` and the rest) and the older commands (`Names`, `Inspect`, `Query`, `Delta`, …) were removed in SFSearch 2.0. An old command's name answers with one line, `Error: Names was one of SFSearch's older commands, removed in 2.0. Fix: use find <FormID or EditorID> (sfs_find). …`. An old note or script: `references/old-tools.md` gives the new call for each, and what differs in the answer.
+The 25 older tools (`sfs_names`, `sfs_conflicts`, `sfs_delta`, `sfs_fields`, `sfs_q` and the rest) and the older commands (`Names`, `Inspect`, `Query`, `Delta`, …) were removed in SFSearch 2.0. An old command's name that no verb has now answers with one line, `Error: Names was one of SFSearch's older commands, removed in 2.0. Fix: use find <FormID or EditorID> (sfs_find). …`. An old note or script: `references/old-tools.md` gives the new call for each, and what differs in the answer.
 
 ## Detail files (read when needed)
 - `references/sql.md`: what SQL sees, the scopes, the functions, the checks, the stored queries. Read before writing SQL.

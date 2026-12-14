@@ -94,7 +94,7 @@ public sealed partial class Comparer
 
     static readonly HashSet<string> WorldSignatures = new(StringComparer.Ordinal) { "CELL", "WRLD", "NAVI", "SFTR", "SFBK", "SFPT" };
 
-    /// <summary>World data, by check2's rule (ReportSession.IsWorld): cells, worldspaces, the navmesh info map, surface
+    /// <summary>World data, by check's rule (ReportSession.IsWorld): cells, worldspaces, the navmesh info map, surface
     /// trees, and the records nested in a cell or a worldspace.</summary>
     static bool IsWorld(Segment seg, in Entry e)
     {

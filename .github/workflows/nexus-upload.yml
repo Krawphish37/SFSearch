@@ -1,6 +1,7 @@
 # Sends each release's ready-to-run zip to Nexus Mods (https://www.nexusmods.com/starfield/mods/19124).
 # It needs two things in this repository's settings, and is skipped without them: the secret NEXUSMODS_API_KEY
-# (a Nexus Mods API key) and the variable NEXUS_FILE_ID (the Nexus file that gets the new versions).
+# (a Nexus Mods API key) and the variable NEXUS_FILE_ID (the Nexus file that gets the new versions: the file ID that
+# "Advanced" shows for it on the mod's Files tab, a long number).
 #
 # When a release is published on GitHub, this sends the release's zip to Nexus Mods as a new version of the same file,
 # with Nexus Mods' own action (https://github.com/Nexus-Mods/upload-action, pinned to the commit of v1.0.0-beta.11).
@@ -52,5 +53,6 @@ jobs:
           # A mod manager would unpack SFSearch into the game's Data folder.
           allow_mod_manager_download: false
           update_mod_version: true
-          mod_id: 19124
+          # The mod's ID in the Nexus Mods API (the page number 19124 is its ID within Starfield only).
+          mod_id: 17983028087476
           changelog: See the release notes at ${{ env.NOTES }}

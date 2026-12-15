@@ -49,7 +49,9 @@ jobs:
           display_name: SFSearch ${{ env.VERSION }}
           description: Ready to run on Windows 10/11, nothing to install or build. Unpack the whole folder somewhere permanent (not in the game's Data folder, not with a mod manager) and run Setup.cmd.
           category: main
-          archive_existing_version: true
+          # The version before stays downloadable (under "Old files") while Nexus Mods reviews the new one;
+          # archive it by hand on the mod's Manage files page once the new one is available.
+          archive_existing_version: false
           # A mod manager would unpack SFSearch into the game's Data folder.
           allow_mod_manager_download: false
           update_mod_version: true

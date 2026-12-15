@@ -1,0 +1,56 @@
+# Sends each release's ready-to-run zip to Nexus Mods (https://www.nexusmods.com/starfield/mods/19124).
+# It needs two things in this repository's settings, and is skipped without them: the secret NEXUSMODS_API_KEY
+# (a Nexus Mods API key) and the variable NEXUS_FILE_ID (the Nexus file that gets the new versions).
+#
+# When a release is published on GitHub, this sends the release's zip to Nexus Mods as a new version of the same file,
+# with Nexus Mods' own action (https://github.com/Nexus-Mods/upload-action, pinned to the commit of v1.0.0-beta.11).
+# It can also be run by hand for one tag (Actions, this workflow, Run workflow).
+name: Upload the release zip to Nexus Mods
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to upload, for example v2.6.2
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  nexus:
+    # Skipped, not failed, while the Nexus file isn't named yet.
+    if: ${{ vars.NEXUS_FILE_ID != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the zip of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'SFSearch-*-win-x64.zip'
+          FILE=$(ls SFSearch-*-win-x64.zip)
+          [ "$(echo "$FILE" | wc -l)" = 1 ] || { echo "Expected one zip on the release, found: $FILE"; exit 1; }
+          sha256sum "$FILE"
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          echo "NOTES=https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_ENV"
+
+      - name: Upload it to Nexus Mods as a new version
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ vars.NEXUS_FILE_ID }}
+          filename: ${{ env.FILE }}
+          version: ${{ env.VERSION }}
+          display_name: SFSearch ${{ env.VERSION }}
+          description: Ready to run on Windows 10/11, nothing to install or build. Unpack the whole folder somewhere permanent (not in the game's Data folder, not with a mod manager) and run Setup.cmd.
+          category: main
+          archive_existing_version: true
+          # A mod manager would unpack SFSearch into the game's Data folder.
+          allow_mod_manager_download: false
+          update_mod_version: true
+          mod_id: 19124
+          changelog: See the release notes at ${{ env.NOTES }}

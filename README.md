@@ -124,6 +124,8 @@ Or for one project, put this in a `.mcp.json` file in that project's folder:
   }
 }
 ```
+**The Claude desktop app:** its Code tab is Claude Code, but the app puts no `claude` command on your PC. Use the `.mcp.json` way above, or install Claude Code's command-line program (`winget install Anthropic.ClaudeCode`) and run the line above: the Code tab uses the same registration. The ready-to-run download's `Setup.cmd` registers with the app by itself.
+
 Start a new session and approve the `sfsearch` server when asked. Ask something like "what is 000CF2 in Starfield.esm?" to check it works.
 
 **Other agents** that speak MCP: the same program and arguments. Agents without MCP can run `sfs.cmd` directly.
@@ -268,7 +270,7 @@ git clone -b fixes/1.38.6-fixes.7 https://github.com/Krawphish37/Mutagen.Bethesd
 (GitHub often times out showing pages of the Mutagen repository, which is very large; cloning always works.) SFSearch 1.0.x used `0.55.0-fixes.5`, from the `starfield-fixes5` branch.
 
 ## Status
-Version `2.6.1` (its release notes list what changed since 2.6.0), with the older commands and tools removed. Tested on one PC (Steam install, 370 plugins, 224 loaded). The numbers below were taken before the removal:
+Version `2.6.2` (the release notes of 2.6.1 and 2.6.2 list what changed since 2.6.0), with the older commands and tools removed. Tested on one PC (Steam install, 370 plugins, 224 loaded). The numbers below were taken before the removal:
 - **455 real past commands** recorded from agent sessions: 452 run (3 name files that no longer exist), and all 452 answer line for line as before the new tools were added. Since the removal each of them is held to the call that answers it now, and each old command's name to its pointer line (`sfsharness mapping`).
 - **The 16 traps of the 1.x agent guide** (wrong answers with no error): each now can't happen, or gives a clear error or warning. All 16 have a tested case, and all pass.
 - **The MCP server's own test** (with the author's calls of every tool): 98 calls of the 12 tools, 102 of 102 checks pass. The 12 tool definitions are 8,796 characters (the 25 older ones, removed in 2.0, were 14,789).

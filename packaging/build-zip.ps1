@@ -173,7 +173,23 @@ Write-Text (Join-Path $lic 'README.md') (($index -join "`n") + "`n")
 # ---------------------------------------------------------------- 5. The zip
 $zip = Join-Path $Out "$name.zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
-Compress-Archive -Path $root -DestinationPath $zip -CompressionLevel Optimal
+# Written entry by entry, each name with forward slashes as the zip format asks. Compress-Archive of Windows
+# PowerShell 5.1 writes backslashes: Explorer and 7-Zip on Windows unpack that, but tools that follow the format
+# (and the scanners of download sites) see one flat list of odd names. 2.6.1's zip was made that way.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$base = (Split-Path -Parent $root).TrimEnd('\') + '\'
+$stream = [IO.File]::Open($zip, [IO.FileMode]::Create)
+$archive = New-Object IO.Compression.ZipArchive($stream, [IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($f in @(Get-ChildItem -LiteralPath $root -Recurse -File | Sort-Object FullName)) {
+        $entry = $f.FullName.Substring($base.Length).Replace('\', '/')
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $f.FullName, $entry, [IO.Compression.CompressionLevel]::Optimal)
+    }
+} finally { $archive.Dispose(); $stream.Dispose() }
+$check = [IO.Compression.ZipFile]::OpenRead($zip)
+try { $bad = @($check.Entries | Where-Object { $_.FullName.Contains('\') }); $entries = $check.Entries.Count } finally { $check.Dispose() }
+if ($bad.Count) { throw "The zip has $($bad.Count) names with a backslash." }
+if ($entries -ne @(Get-ChildItem -LiteralPath $root -Recurse -File).Count) { throw 'The zip does not hold every file of the folder.' }
 Remove-Item -LiteralPath $work -Recurse -Force
 $files = @(Get-ChildItem -LiteralPath $root -Recurse -File)
 Write-Host ("[zip] {0}: {1:N1} MB ({2} files, {3:N0} MB unpacked; {4} libraries listed in licenses\README.md)" -f $zip, ((Get-Item $zip).Length / 1MB), $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB), $rows.Count)

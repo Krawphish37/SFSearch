@@ -133,6 +133,50 @@ public sealed class RawRecord
         }
     }
 
+    /// <summary>Bytes a line of a subrecord shown whole.</summary>
+    public const int WholeLineBytes = 32;
+
+    /// <summary>
+    /// The raw view's subrecord lines and its closing count. With <paramref name="open"/> null: every subrecord on one
+    /// line, a long one cut at <paramref name="maxBytes"/> with how to see the rest. With signatures in it (GAPS S222):
+    /// only those subrecords, each whole, a long one as lines of <see cref="WholeLineBytes"/> bytes with the offset
+    /// inside the subrecord first, so a page can end between them.
+    /// </summary>
+    /// <exception cref="RecordException">A signature in <paramref name="open"/> that the record doesn't hold.</exception>
+    public void AppendSubrecords(StringBuilder sb, int maxBytes, IReadOnlyCollection<string>? open)
+    {
+        const string longForm = "   [long form: its length comes from an XXXX subrecord before it]";
+        if (open is { Count: > 0 })
+        {
+            var want = new HashSet<string>(open.Select(x => x.Trim().ToUpperInvariant()), StringComparer.Ordinal);
+            var missing = want.Where(w => !Subrecords.Any(s => s.Signature == w)).ToList();
+            if (missing.Count > 0)
+                throw new RecordException($"The record has no subrecord {string.Join(", ", missing)}. Its subrecords: {string.Join(", ", Subrecords.Select(s => s.Signature).Distinct())}. In the raw view, fields names subrecords by their signatures.");
+            int shown = 0; long bytes = 0;
+            foreach (var s in Subrecords)
+            {
+                if (!want.Contains(s.Signature)) continue;
+                shown++; bytes += s.Length;
+                var content = Content(s);
+                if (s.Length <= maxBytes) { sb.Append($"{s.Signature}  {s.Length,6:N0}  {Hex(content)}{(s.LongForm ? longForm : "")}\n"); continue; }
+                sb.Append($"{s.Signature}  {s.Length,6:N0}  whole, {WholeLineBytes} bytes a line, each after its offset in the subrecord{(s.LongForm ? longForm : "")}\n");
+                int digits = s.Length > 0xFFFF ? 8 : 4;
+                for (int at = 0; at < content.Length; at += WholeLineBytes)
+                    sb.Append("  ").Append(at.ToString("X" + digits)).Append("  ").Append(Hex(content.Slice(at, Math.Min(WholeLineBytes, content.Length - at)))).Append('\n');
+            }
+            sb.Append($"{shown:N0} of {Subrecords.Count:N0} subrecords shown whole ({bytes:N0} of {Data.Length:N0} bytes): {string.Join(", ", want.OrderBy(x => x, StringComparer.Ordinal))}\n");
+            return;
+        }
+        bool cut = false;
+        foreach (var s in Subrecords)
+        {
+            cut |= s.Length > maxBytes;
+            sb.Append($"{s.Signature}  {s.Length,6:N0}  {Hex(Content(s), maxBytes)}{(s.LongForm ? longForm : "")}\n");
+        }
+        if (Trailing != 0) sb.Append($"[notes] {Trailing} bytes after the last whole subrecord.\n");
+        sb.Append($"{Subrecords.Count:N0} subrecords, {Data.Length:N0} bytes{(cut ? $". A subrecord of over {maxBytes} bytes is cut: name its signature in fields (fields DATA) to see it whole" : "")}\n");
+    }
+
     public static string Hex(ReadOnlySpan<byte> bytes, int max = int.MaxValue)
     {
         var sb = new StringBuilder(Math.Min(bytes.Length, max) * 3);

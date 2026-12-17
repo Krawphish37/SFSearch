@@ -315,6 +315,33 @@ static class Tests
         return $"{N(records)} records sliced: {N(subrecords)} subrecords, {N(bytes)} bytes, {N(compressed)} compressed records inflated, {N(longForms)} XXXX long forms; in every record the subrecords add up to the record's data";
     }
 
+    // ---------------------------------------------------------------- The raw view with a subrecord named (GAPS S222)
+    public static string RawWhole(Ctx ctx)
+    {
+        var e = ctx.Engine;
+        e.Sessions.Use(Starfield);
+        // GAPS S222: a subrecord of over 64 bytes is cut and the view says how to get it whole; named, it comes whole,
+        // every byte of it, 32 to a line after the line's offset; a signature the record lacks is an error that lists its own
+        var effect = e.Find(Starfield, "002986");
+        var effectRaw = e.Raw(effect);
+        var data = effectRaw.Subrecords.Single(s => s.Signature == "DATA");
+        Check(data.Length > 64, $"the magic effect's DATA has {data.Length} bytes: the check needs a subrecord of over 64");
+        string cut = e.RawText(effect);
+        Check(cut.Contains($"… ({data.Length - 64:N0} more)", StringComparison.Ordinal) && cut.Contains("is cut: name its signature in fields (fields DATA) to see it whole", StringComparison.Ordinal),
+            "the raw view of a record with a long subrecord doesn't say it was cut and how to see it whole");
+        string whole = e.RawText(effect, 64, new[] { "data" });
+        var lines = whole.Split('\n').Where(l => l.StartsWith("  0", StringComparison.Ordinal)).ToList();
+        string hex = string.Join(" ", lines.Select(l => l[8..]));
+        Check(hex == RawRecord.Hex(effectRaw.Content(data)) && lines.Count == (data.Length + 31) / 32 && lines.Select((l, i) => l.StartsWith($"  {i * 32:X4}  ", StringComparison.Ordinal)).All(x => x),
+            $"the subrecord named in fields isn't shown whole in lines of 32 bytes: {lines.Count} lines");
+        Check(whole.Contains($"1 of {effectRaw.Subrecords.Count} subrecords shown whole ({data.Length} of {effectRaw.Data.Length} bytes): DATA", StringComparison.Ordinal) && !whole.Contains("EDID  ", StringComparison.Ordinal),
+            "with a subrecord named, the view should show that one alone and say so");
+        string? refused = null;
+        try { e.RawText(effect, 64, new[] { "XXXY" }); } catch (RecordException x) { refused = x.Message; }
+        Check(refused != null && refused.Contains("no subrecord XXXY", StringComparison.Ordinal) && refused.Contains("EDID, FULL, DATA", StringComparison.Ordinal), $"a signature the record lacks must be refused with the record's own: {refused}");
+        return $"the raw view of a magic effect cuts its DATA of {data.Length} bytes at 64 and says how to see it whole; named in fields it comes whole in {lines.Count} lines of 32 bytes, alone; a signature the record lacks is refused with the record's own";
+    }
+
     // ---------------------------------------------------------------- A plugin that changes on disk between two reads
     public static string PluginChanged(Ctx ctx)
     {

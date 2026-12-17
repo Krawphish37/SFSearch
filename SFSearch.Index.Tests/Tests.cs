@@ -140,12 +140,30 @@ static class Tests
         var index = ctx.DataIndex;
         var mine = index.LoadOrderEntries.Where(e => e.Position >= 0).ToList();
         var theirs = MutagenCheck.LoadOrderListings(ctx.Data);
-        Check(mine.Count == theirs.Count, $"the index lists {mine.Count} plugins, Mutagen {theirs.Count}");
+        // The plugins and their enabled marks are the ones Mutagen lists; the order is the running game's, which isn't
+        // Mutagen's (GAPS S219, the game-order test): the game's own plugins in the game's order, the lists' plugins in
+        // the lists' order, the blueprint plugins last, with those no list names but the game loads
+        bool Blueprint(string n) => index.Plugin(n)?.Header is { } h && (h.Flags & PluginHeader.BlueprintFlag) != 0;
+        int Part(string n) => Blueprint(n) ? 3 : LoadOrder.Implicit.Contains(n, StringComparer.OrdinalIgnoreCase) ? 1 : 2;
+        var byName = theirs.ToDictionary(t => t.Name, t => t.Enabled, StringComparer.OrdinalIgnoreCase);
+        var unlistedShips = mine.Where(e => !byName.ContainsKey(e.Name)).ToList();
+        Check(theirs.All(t => mine.Any(e => e.Name.Equals(t.Name, StringComparison.OrdinalIgnoreCase))), "a plugin Mutagen lists isn't in the index's load order");
+        Check(unlistedShips.All(e => Blueprint(e.Name) && e.Enabled && e.Name.StartsWith(LoadOrder.BlueprintPrefix, StringComparison.OrdinalIgnoreCase)
+                && mine.Any(b => b.Enabled && b.Name.Equals(e.Name[LoadOrder.BlueprintPrefix.Length..], StringComparison.OrdinalIgnoreCase))),
+            $"only the blueprint plugin of a loaded plugin may be in the order without a list naming it: {string.Join(", ", unlistedShips.Select(e => e.Name))}");
         for (int i = 0; i < mine.Count; i++)
         {
-            Check(mine[i].Name.Equals(theirs[i].Name, StringComparison.OrdinalIgnoreCase), $"place {i}: the index has {mine[i].Name}, Mutagen has {theirs[i].Name}");
             Check(mine[i].Position == i, $"place {i}: {mine[i].Name} has position {mine[i].Position}");
-            if (mine[i].InData) Check(mine[i].Enabled == theirs[i].Enabled, $"{mine[i].Name}: the index says enabled = {mine[i].Enabled}, Mutagen says {theirs[i].Enabled}");
+            if (i > 0) Check(Part(mine[i - 1].Name) <= Part(mine[i].Name), $"place {i}: {mine[i].Name} stands after {mine[i - 1].Name}, which belongs to a later part of the game's order");
+            if (mine[i].InData && byName.TryGetValue(mine[i].Name, out bool on)) Check(mine[i].Enabled == on, $"{mine[i].Name}: the index says enabled = {mine[i].Enabled}, Mutagen says {on}");
+        }
+        var own = mine.Where(e => Part(e.Name) == 1).Select(e => e.Name).ToList();
+        Check(own.SequenceEqual(LoadOrder.Implicit.Where(n => own.Contains(n, StringComparer.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase), $"the game's own plugins aren't in the game's order: {string.Join(", ", own)}");
+        foreach (int part in new[] { 2, 3 })
+        {
+            var here = mine.Where(e => Part(e.Name) == part && byName.ContainsKey(e.Name)).Select(e => e.Name).ToList();
+            var there = theirs.Where(t => Part(t.Name) == part).Select(t => t.Name).ToList();
+            Check(here.SequenceEqual(there, StringComparer.OrdinalIgnoreCase), $"the plugins of part {part} aren't in the lists' own order");
         }
         // Slots, worked out again the way today's LoadOrder command does it
         int full = 0, medium = 0, small = 0;
@@ -157,7 +175,7 @@ static class Tests
             Check(e.Slot == slot, $"{e.Name}: slot {e.Slot}, expected {slot}");
         }
         int unlisted = index.LoadOrderEntries.Count(e => e.Position < 0);
-        return $"{mine.Count} listed plugins in Mutagen's order with the same enabled marks; {mine.Count(e => e.Enabled)} loaded ({full} Full, {medium} Medium, {small} Small slots), {mine.Count(e => !e.InData)} listed but not in Data, {unlisted} in Data but not listed";
+        return $"{mine.Count} plugins in the game's order ({unlistedShips.Count} of them blueprint plugins no list names), the listed ones Mutagen's with the same enabled marks; {mine.Count(e => e.Enabled)} loaded ({full} Full, {medium} Medium, {small} Small slots), {mine.Count(e => !e.InData)} listed but not in Data, {unlisted} in Data but not listed";
     }
 
     public static string EqualsMutagen(Ctx ctx)

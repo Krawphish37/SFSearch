@@ -664,17 +664,30 @@ public sealed partial class QueryEngine
                 for (int i = 0; i < r.FieldCount; i++) _answer.Columns.Add(ColumnName(r.GetName(i)));
                 long n = 0;
                 int page = Math.Max(1, _req.PageRows);
+                // What the page holds, in characters (GAPS S220): rows of megabytes each end the page before they fill the
+                // command's memory, and a value the text form would cut is kept as its start alone
+                long held = 0; bool full = false;
+                int cellChars = Math.Max(0, _req.CellChars);
                 while (r.Read())
                 {
                     if ((n & 0x3FF) == 0) _req.Cancel.ThrowIfCancellationRequested();
-                    if (n >= _cursorOffset && _answer.Rows.Count < page)
+                    if (n >= _cursorOffset && !full && _answer.Rows.Count < page)
                     {
                         var row = new object?[r.FieldCount];
-                        for (int i = 0; i < row.Length; i++) row[i] = r.IsDBNull(i) ? null : r.GetValue(i);
+                        for (int i = 0; i < row.Length; i++)
+                        {
+                            object? v = r.IsDBNull(i) ? null : r.GetValue(i);
+                            if (cellChars > 0) v = v switch { string s => CutCell.Of(s, cellChars), byte[] b => CutCell.Of(b, cellChars), _ => v };
+                            held += v switch { string s => s.Length, CutCell c => c.Head.Length, byte[] b => 2L * b.Length, null => 0, _ => 8 };
+                            row[i] = v;
+                        }
                         _answer.Rows.Add(row);
+                        full = _req.PageChars > 0 && held >= _req.PageChars;
                     }
                     n++;
                 }
+                if (full && cellChars == 0 && _cursorOffset + _answer.Rows.Count < n && _answer.Rows.Count < page)
+                    Note($"The page ends after {_answer.Rows.Count:N0} row{(_answer.Rows.Count == 1 ? "" : "s")}: {(_answer.Rows.Count == 1 ? "it holds" : "together they hold")} {held:N0} characters, and a page holds {_req.PageChars:N0} at most. The cursor gives the next rows; fewer or shorter columns give more rows a page.");
                 _answer.TotalRows = n;
                 _answer.Offset = Math.Min(_cursorOffset, n);
                 if (_answer.Offset + _answer.Rows.Count < n) _answer.Cursor = _answer.CursorAt(_answer.Offset + _answer.Rows.Count);

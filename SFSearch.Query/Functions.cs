@@ -222,6 +222,10 @@ sealed class Functions
         c.CreateFunction("sig", (string? fk) => Signature(fk), isDeterministic: true);
         c.CreateFunction("type", (string? fk) => TypeOf(fk), isDeterministic: true);
         c.CreateFunction("formkey", (string? text) => FormKeyOf(text), isDeterministic: true);
+        // A record's own number as a whole number, and back (GAPS S223): a field of whole numbers can be held against
+        // the records of a plugin, and a range of numbers counted
+        c.CreateFunction("formid", (string? fk) => FormIdOf(fk), isDeterministic: true);
+        c.CreateFunction("formkey", (long? id, string? plugin) => FormKeyFrom(id, plugin), isDeterministic: true);
         c.CreateFunction("display", (string? name) => Display(name), isDeterministic: true);
     }
 
@@ -263,6 +267,17 @@ sealed class Functions
             if (first is not { } f || r.Plugin < f.Plugin || r.Plugin == f.Plugin && r.Entry < f.Entry) first = r;
         return first is { } hit ? _index.Describe(hit).FormKey : null;
     }
+
+    /// <summary>The number in a FormKey (its six hex digits) as a whole number: formid('07A120:Starfield.esm') is
+    /// 500000. Null for a text that isn't a FormKey; an EditorID goes through formkey() first.</summary>
+    public static long? FormIdOf(string? formKey)
+        => !string.IsNullOrWhiteSpace(formKey) && HeaderIndex.TryParseFormKey(formKey.Trim(), out _, out uint id) ? id : null;
+
+    /// <summary>The FormKey of a number in a plugin: formkey(500000, 'Starfield.esm') is 07A120:Starfield.esm. It is the
+    /// text only: whether a record has that FormKey is what sig() or edid() of it says. Null when the number doesn't fit
+    /// six hex digits or no plugin is named.</summary>
+    public static string? FormKeyFrom(long? id, string? plugin)
+        => id is long n && n >= 0 && n <= 0xFFFFFF && !string.IsNullOrWhiteSpace(plugin) ? $"{n:X6}:{plugin.Trim()}" : null;
 
     /// <summary>A signature's record type, or its union view when it has several (the engine's LabelOf).</summary>
     public Func<string, string>? Label { get; set; }

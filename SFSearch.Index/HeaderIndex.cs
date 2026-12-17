@@ -558,7 +558,8 @@ public sealed class HeaderIndex : IDisposable
         var inData = _plugins.Where(p => p.Header != null).ToDictionary(p => p.Name,
             p => (p.Name.EndsWith(".esl", StringComparison.OrdinalIgnoreCase) ? MasterStyle.Small : p.Header!.Style, p.Stamp.Length), StringComparer.OrdinalIgnoreCase);
         var bad = new List<string>();
-        var order = LoadOrder.Build(inData, txtLines, cccLines, bad);
+        var blueprint = _plugins.Where(p => p.Header != null && (p.Header.Flags & PluginHeader.BlueprintFlag) != 0).Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var order = LoadOrder.Build(inData, txtLines, cccLines, bad, blueprint);
         BadLoadOrderLines = bad;
         bool changed = order.Count != _order.Count;
         for (int i = 0; !changed && i < order.Count; i++)

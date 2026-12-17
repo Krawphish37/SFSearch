@@ -84,7 +84,7 @@ public sealed partial class RecordEngine
             positionsOf: _ => h.Session.HeaderPositions());
 
     /// <summary>The header as the file holds it: its 24-byte header, then every subrecord with its bytes.</summary>
-    public string HeaderRawText(LoadedHeader h, int maxBytes = 64)
+    public string HeaderRawText(LoadedHeader h, int maxBytes = 64, IReadOnlyCollection<string>? open = null)
     {
         var raw = h.Raw;
         var sb = new System.Text.StringBuilder();
@@ -92,10 +92,7 @@ public sealed partial class RecordEngine
         sb.Append($"TES4 in {h.Plugin.Name} at 0x0: a 24-byte header and {raw.StoredSize:N0} bytes\n");
         sb.Append($"header  {RawRecord.Hex(raw.Header)}\n");
         sb.Append($"        flags {raw.Flags:X8}, FormID {raw.FormId:X8}, version {raw.VersionControl:X8}, form version {raw.FormVersion}, second version number {raw.Version2}\n");
-        foreach (var s in raw.Subrecords)
-            sb.Append($"{s.Signature}  {s.Length,6:N0}  {RawRecord.Hex(raw.Content(s), maxBytes)}{(s.LongForm ? "   [long form: its length comes from an XXXX subrecord before it]" : "")}\n");
-        if (raw.Trailing != 0) sb.Append($"[notes] {raw.Trailing} bytes after the last whole subrecord.\n");
-        sb.Append($"{raw.Subrecords.Count:N0} subrecords, {raw.Data.Length:N0} bytes\n");
+        raw.AppendSubrecords(sb, maxBytes, open);
         return sb.ToString();
     }
 }

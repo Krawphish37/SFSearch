@@ -64,6 +64,8 @@ $q = "SFSearch.Query.Runner\bin\Release\net10.0\sfsquery.exe"
 | `zero-bounds` | Weapons and armor with object bounds of zero | the plugin |
 | `weapon-ammo` | Weapons with ammunition, magazine, projectile, damage | the plugin |
 | `keyword-users` | The records that carry a keyword | the plugin |
+| `unused` | The records a plugin adds that nothing in it points at | the plugin |
+| `npc-template` | Which record really supplies a part of an NPC (factions, stats, inventory, …) once its templates are followed | the load order |
 
 ## The format
 A stored query is SQL with a header in SQL comments. Everything SQL can do in `sfsquery` it can do here (`SFSearch.Query\README.md` lists the tables and functions).

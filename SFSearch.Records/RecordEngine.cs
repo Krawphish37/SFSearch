@@ -412,7 +412,9 @@ public sealed partial class RecordEngine : IDisposable
     public List<VerifyResult> Verify(IReadOnlyList<RecordRef> records) => new Verifier(this).Verify(records);
 
     /// <summary>The record as the file holds it: its header, then every subrecord with its bytes.</summary>
-    public string RawText(RecordRef r, int maxBytes = 64)
+    /// <param name="open">Subrecord signatures to show whole, and alone (GAPS S222); null shows every subrecord, a long
+    /// one cut at <paramref name="maxBytes"/>.</param>
+    public string RawText(RecordRef r, int maxBytes = 64, IReadOnlyCollection<string>? open = null)
     {
         var info = Index.Describe(r);
         var raw = Raw(r);
@@ -425,10 +427,7 @@ public sealed partial class RecordEngine : IDisposable
         sb.Append($"header  {RawRecord.Hex(raw.Header)}\n");
         sb.Append($"        flags {raw.Flags:X8}, FormID {raw.FormId:X8} → {Label(session, raw.FormId)}, version control {raw.VersionControl:X8}, form version {raw.FormVersion}, second version number {raw.Version2}\n");
         sb.Append($"        FormID as stored: {StoredFormText(info.Plugin, session, raw.FormId)}\n");
-        foreach (var s in raw.Subrecords)
-            sb.Append($"{s.Signature}  {s.Length,6:N0}  {RawRecord.Hex(raw.Content(s), maxBytes)}{(s.LongForm ? "   [long form: its length comes from an XXXX subrecord before it]" : "")}\n");
-        if (raw.Trailing != 0) sb.Append($"[notes] {raw.Trailing} bytes after the last whole subrecord.\n");
-        sb.Append($"{raw.Subrecords.Count:N0} subrecords, {raw.Data.Length:N0} bytes\n");
+        raw.AppendSubrecords(sb, maxBytes, open);
         return sb.ToString();
     }
 

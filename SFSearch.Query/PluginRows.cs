@@ -14,7 +14,7 @@ public sealed partial class QueryEngine
     internal static readonly string[] PluginColumns =
     {
         "Plugin", "LoadOrder", "Slot", "Size", "Flags", "FlagNames", "FormVersion", "Version", "NumRecords", "NextFormID",
-        "MasterCount", "Masters", "Author", "Description", "OverriddenCount", "InteriorCellCount", "Subrecords", "HeaderSize", "FileSize",
+        "MasterCount", "Masters", "Author", "Description", "OverriddenCount", "InteriorCellCount", "Subrecords", "HeaderSize", "FileSize", "Records", "Groups",
     };
 
     /// <summary>
@@ -51,7 +51,7 @@ public sealed partial class QueryEngine
             _pluginRowsMade = true;
             ScratchFile.Exec(_con, "CREATE TEMP TABLE sfs_plugins (Plugin TEXT, LoadOrder INTEGER, Slot TEXT, Size TEXT, Flags INTEGER, FlagNames TEXT, FormVersion INTEGER, "
                 + "Version REAL, NumRecords INTEGER, NextFormID INTEGER, MasterCount INTEGER, Masters TEXT, Author TEXT, Description TEXT, OverriddenCount INTEGER, "
-                + "InteriorCellCount INTEGER, Subrecords TEXT, HeaderSize INTEGER, FileSize INTEGER)");
+                + "InteriorCellCount INTEGER, Subrecords TEXT, HeaderSize INTEGER, FileSize INTEGER, Records INTEGER, Groups INTEGER)");
             using var ins = new BulkInsert(_con, $"INSERT INTO temp.sfs_plugins VALUES ({string.Join(", ", PluginColumns.Select((_, i) => "?" + (i + 1)))})");
             foreach (var p in Index.Plugins.OrderBy(p => p.Order.Enabled ? p.Order.Position : int.MaxValue).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
             {
@@ -80,6 +80,9 @@ public sealed partial class QueryEngine
                     ins.Int(18, h.DataSize);
                 }
                 ins.Int(19, p.Stamp.Length);
+                // What the header index counted in the file itself (GAPS S218): with them, which of the two ways a writer
+                // counts HEDR's records (records + 1 for the header, or records + groups) is one query
+                if (p.Segment is { } seg) { ins.Int(20, seg.Count); ins.Int(21, seg.Groups); } else { ins.Null(20); ins.Null(21); }
                 ins.Step();
             }
         }

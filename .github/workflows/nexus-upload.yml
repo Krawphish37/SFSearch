@@ -37,7 +37,14 @@ jobs:
           sha256sum "$FILE"
           echo "FILE=$FILE" >> "$GITHUB_ENV"
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
-          echo "NOTES=https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_ENV"
+          # The changelog Nexus Mods shows is plain text, one line per entry. It is the list under the heading
+          # "## What changed" in the release's notes on GitHub: each "- " line becomes an entry, without its markdown
+          # marks. A release with no such list gets one line that points to the notes.
+          LINES=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body | tr -d '\r' \
+            | awk '/^## What changed/{f=1;next} /^## /{f=0} f && /^[-*] /{sub(/^[-*] +/,""); print}' | sed 's/[`*]//g')
+          [ -n "$LINES" ] || LINES="See the release notes at https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          echo "$LINES"
+          { echo "CHANGELOG<<SFS_CHANGELOG_END"; echo "$LINES"; echo "SFS_CHANGELOG_END"; } >> "$GITHUB_ENV"
 
       - name: Upload it to Nexus Mods as a new version
         uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
@@ -57,4 +64,4 @@ jobs:
           update_mod_version: true
           # The mod's ID in the Nexus Mods API (the page number 19124 is its ID within Starfield only).
           mod_id: 17983028087476
-          changelog: See the release notes at ${{ env.NOTES }}
+          changelog: ${{ env.CHANGELOG }}

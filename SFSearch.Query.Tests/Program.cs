@@ -91,6 +91,7 @@ var tests = new (string Name, Func<Ctx, string> Run)[]
     ("stored-format", Stored.Format),
     ("stored-shipped", Stored.Shipped),
     ("stored-mutagen", Stored.AgainstMutagen),
+    ("stored-walks", StoredWalks.Run),
     ("stored-timing", Stored.Timing),
 };
 int failed = 0, ran = 0;

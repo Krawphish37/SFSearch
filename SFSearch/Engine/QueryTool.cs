@@ -59,6 +59,10 @@ namespace SFSearch.Engine
             """;
 
         static readonly string[] Known = { "sql", "plugins", "scope", "rows", "cursor", "language", "max_chars", "allow_heavy" };
+
+        /// <summary>The characters a page of whole values (the JSON form) holds at most: about 64 MB in memory, and a few
+        /// times that while the answer is written.</summary>
+        const long JsonPageChars = 32_000_000;
         public static readonly VerbSpec Spec = new()
         {
             Verb = "query", Positional = new[] { "sql" }, Options = new[] { "plugins", "scope", "rows", "cursor", "language", "max_chars", "file" }, Flags = new[] { "allow_heavy", "stdin" },
@@ -251,6 +255,11 @@ namespace SFSearch.Engine
             {
                 Sql = sql, Scope = target.Scope, Plugins = target.Plugins, AllowHeavy = a.Flag("allow_heavy") || JobContext.HeavyAllowed,
                 PageRows = rows, Cursor = a.Text("cursor")?.Trim('"'), MaxChars = maxChars, Language = a.Text("language"),
+                // What a page may hold (GAPS S220). As text: a long value as much of it as the table shows, and no more
+                // rows than the text can (twice the limit: a row's text is never shorter than half its values). As JSON,
+                // where the values are whole: a page of at most 32 million characters.
+                CellChars = EngineAnswer.JsonMode ? 0 : QueryAnswer.TextCell,
+                PageChars = EngineAnswer.JsonMode ? JsonPageChars : 2L * maxChars + 1000,
             };
             var result = target.Engine.Run(request);
             SqlNotes(answer, sql, result);

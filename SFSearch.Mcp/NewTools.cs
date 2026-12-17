@@ -94,7 +94,7 @@ public sealed class NewTools
         [Description("FormKey, EditorID, or FormID with plugin; a plugin's name is its header (TES4)")] string record,
         [Description("Whose version (default: the winner's), or the path of a plugin file outside Data")] string plugin = "",
         string view = "",
-        [Description("fields, evidence: Mutagen paths (AttackDamage, Keywords[0])")] string fields = "",
+        [Description("fields, evidence: Mutagen paths (AttackDamage, Keywords[0]); raw: subrecords to show whole (DATA)")] string fields = "",
         string language = "", int max_chars = 0, string cursor = "", [Description(ThreeAnswers)] object? allow_heavy = null, string format = "",
         IProgress<ProgressNotificationValue>? progress = null, CancellationToken ct = default)
     {
@@ -115,7 +115,7 @@ public sealed class NewTools
     [McpServerTool(Name = "sfs_query", ReadOnly = true), Description(
         "SQL (SQLite) over typed views, read live. A view per record type (Weapon: FormKey, EditorID, Plugin, IsOverride, a column per plain field, Json) and per list (Weapon_Keywords: FormKey, Idx, Value); " +
         "ObjectModification spans all OMOD types; Records; Forms (every record's header: Sig, Type, IsWinner); Links (FromKey, Field, ToKey); Conditions (each CTDA: Function, Param1); Plugins (each plugin's header: Size, Flags, NumRecords, Masters); schema.Fields. " +
-        "Functions: edid(fk), name(fk), winner(fk), type(fk), formkey(text), text(value,'de'). " +
+        "Functions: edid(fk), name(fk), winner(fk), type(fk), formkey(text), formid(fk), text(value,'de'). " +
         "Links are FormKeys: compare with a FormKey or edid(col), never an EditorID in Json. Column names: sfs_describe.")]
     public static Task<CallToolResult> sfs_query(
         [Description("May span lines; the last SELECT is the answer")] string sql,

@@ -26,7 +26,7 @@ Every answer below is real, cut with "…" where long. The examples are written 
 | `Records` | Every record **read so far** in this scope | `FormKey`, `Type`, `Sig`, `EditorID`, `Name`, `Plugin`, `IsOverride`, `Json` |
 | `Links` | The links of the record types **read so far** | `FromKey`, `FromType`, `Field`, `Idx`, `ToKey`, `Path`, `Plugin` |
 | `Conditions` | Every condition (CTDA) of the record types **read so far**, one row each | `FormKey`, `Type`, `EditorID`, `Plugin`, `Field`, `Idx`, `Path`, `Function` (the index, 961), `FunctionName`, `RunOn`, `Reference`, `Comparison`, `Value`, `Global`, `Flags`, `FlagsRaw`, `Param1`, `Param2`, `Param3`, `Json` |
-| `Plugins` | Every plugin in Data, one row each, read from each file's header alone (whatever the scope) | `Plugin`, `LoadOrder`, `Slot`, `Size` (Full, Medium, Light), `Flags`, `FlagNames`, `FormVersion`, `Version`, `NumRecords`, `NextFormID` (HEDR), `MasterCount`, `Masters` (a JSON list), `Author`, `Description`, `OverriddenCount`, `InteriorCellCount`, `Subrecords`, `HeaderSize`, `FileSize` |
+| `Plugins` | Every plugin in Data, one row each, read from each file's header alone (whatever the scope) | `Plugin`, `LoadOrder`, `Slot`, `Size` (Full, Medium, Light), `Flags`, `FlagNames`, `FormVersion`, `Version`, `NumRecords`, `NextFormID` (HEDR), `MasterCount`, `Masters` (a JSON list), `Author`, `Description`, `OverriddenCount`, `InteriorCellCount`, `Subrecords`, `HeaderSize`, `FileSize`, `Records` and `Groups` (counted from the file itself: `NumRecords` is one writer's `Records + Groups`, another's `Records + 1`) |
 | `schema.Fields`, `schema.RecordTypes`, `schema.Enums`, … | The schema `sfs_describe` reads | See "The schema tables" |
 
 - **Column names are Mutagen's field names.** A field inside an object joins the names with `_`: `ObjectBounds_First`, `Model_File`, `Transforms_InventoryIcon`. `sfs_describe WEAP` lists a type's fields; never guess.
@@ -119,6 +119,7 @@ Every answer below is real, cut with "…" where long. The examples are written 
 | `winner(fk)` | The plugin whose version the game uses |
 | `versions(fk)` | The loaded plugins that hold it, in load order, as a JSON list. NULL when no plugin in Data has the record |
 | `formkey(text)` | The FormKey a text stands for: itself when it is a FormKey, else the FormKey of the record with that EditorID |
+| `formid(fk)`, `formkey(number, plugin)` | A FormKey's own number as a whole number (`formid('07A120:Starfield.esm')` is 500000), and the FormKey of a number in a plugin (`formkey(500000, 'Starfield.esm')`): for holding a field of whole numbers against a plugin's records, or counting the records of a range |
 | `text(value, 'de')` | A translated value in another language |
 | `display(text)` | A text without the Creation Kit's tag |
 | `wwise(guid)` | A sound's event GUID in the form Wwise and xEdit show (`{59A5EC16-836F-4D41-A2D7-FC1B91F934D7}`); a GUID column itself gives the text Mutagen reads |
@@ -311,7 +312,7 @@ The schema is attached as `schema`. `sfs_describe` is the easy way in; SQL reach
 ```
 
 ## Stored queries (`sfs_saved`)
-A stored query is a ready-made question in one `.sql` file, with a name, what it answers, and named parameters. 27 ship with SFSearch.
+A stored query is a ready-made question in one `.sql` file, with a name, what it answers, and named parameters. 29 ship with SFSearch.
 
 | `action` | Does |
 |---|---|
@@ -343,6 +344,8 @@ A stored query is a ready-made question in one `.sql` file, with a name, what it
 | `placed` | Where a plugin places an object or an NPC |
 | `links-to`, `keyword-users` | What in a plugin points at a record; the records that carry a keyword |
 | `zero-bounds` | Weapons and armor with object bounds of zero |
+| `unused` | The records a plugin adds that nothing in it points at (name a mod and its patches together). Listed is not proof: another plugin, a script or the game itself may still use one |
+| `npc-template` | Which record really supplies a part of an NPC once its templates and leveled lists are followed (`part`: Factions by default, Stats, Inventory, Keywords, …), and the factions it really has. An NPC's own Factions don't count when it takes them from a template |
 
 - **A parameter in [brackets] is optional.** `plugin` takes several plugins with commas. A record is given by EditorID or FormKey.
 - **The answer starts with which query ran** and with what arguments. A file with several statements gives several tables; each has its own cursor (`t1:…`).

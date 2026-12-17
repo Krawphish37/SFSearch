@@ -38,7 +38,7 @@ foreach (var p in index.Plugins.Where(p => p.Problems.Any)) { /* p.Problems.Line
 | `StringsStamps.cs` | The strings stamp of a localized plugin, and the hook (`StringFilesSource`) that finds its string files. |
 | `HeaderPass.cs` | The pass: FormIDs resolved with separated master numbering, EditorIDs, parent groups. A big plugin is cut into pieces of about 3 MB that any free thread reads. |
 | `Segment.cs` | The segment file (one per plugin, memory-mapped read only) and its lookups. |
-| `LoadOrder.cs` | plugins.txt, Starfield.ccc and the implicit plugins, read the way Mutagen reads them. |
+| `LoadOrder.cs` | plugins.txt, Starfield.ccc and the game's own plugins, in the order of the running game's own list of files (its own plugins first, blueprint plugins after every other). |
 | `HeaderIndex.cs` | The whole: refresh, the override map, winners, problems, lookups. |
 | `ByteSearch.cs` | Which records of a plugin hold the bytes of a FormID (`FormIdPattern`, `ByteSearch`): the link search of `refs` and of the SQL layer's `Links WHERE ToKey` where no link file exists. Moved here from `SFSearch\Engine`. |
 | `RecordPipeline.cs` | The shared "read these records" pipeline every reader stands on: a plugin's records of the chosen types (or the entries named), mapped from the file, inflated when compressed, handed to a work callback on up to 8 threads (the cores, at most 8) within a memory budget the caller gives, the results in the order asked. It never calls Mutagen; a caller that reads through Mutagen does so in its callback (the records layer, the SQL layer's reads, refs into world data, `profile`). |

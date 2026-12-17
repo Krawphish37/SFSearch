@@ -1,0 +1,266 @@
+{
+  "about": "The polish cases of the gaps closed for 2.6.3 (GAPS S220 to S223, S219), through the tools as an agent calls them. The libraries' own tests hold the parts: sfsrecord-tests raw-reader, sfsquery-tests functions and plugins-view, sfsindex-tests game-order.",
+  "cases": [
+    {
+      "n": 180,
+      "title": "describe takes a field path that goes through a list ([*])",
+      "before": "describe Cell.Traversals[*].Index: \"Cell.Traversals[] is not a field\": the star of the path's own brackets was taken as a search.",
+      "form": {
+        "calls": [
+          {
+            "tool": "sfs_describe",
+            "params": {
+              "what": "Cell.Traversals[*].Index"
+            }
+          },
+          {
+            "tool": "sfs_describe",
+            "params": {
+              "what": "PlacedObject.LightColors[*]"
+            }
+          },
+          {
+            "tool": "sfs_describe",
+            "params": {
+              "what": "*ammo*"
+            }
+          }
+        ],
+        "pass_if": [
+          {
+            "name": "the two paths are described and a real search still searches",
+            "all": [
+              {
+                "call": 1,
+                "part": "out",
+                "matches": "Mutagen path: Cell\\.Traversals\\[\\*\\]\\.Index"
+              },
+              {
+                "call": 1,
+                "part": "out",
+                "matches": "File address: CELL/XTV2, offset 0, 4 bytes"
+              },
+              {
+                "call": 1,
+                "code": 0
+              },
+              {
+                "call": 2,
+                "part": "out",
+                "matches": "Mutagen path: PlacedObject\\.LightColors\\[\\*\\]"
+              },
+              {
+                "call": 2,
+                "code": 0
+              },
+              {
+                "call": 3,
+                "part": "out",
+                "matches": "\"ammo\" is part of the name of \\d+ fields"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "n": 181,
+      "title": "the raw view shows a named subrecord whole",
+      "before": "A subrecord of over 64 bytes was cut (\"… (72 more)\") whatever max_chars was, and fields did nothing in the raw view.",
+      "form": {
+        "calls": [
+          {
+            "tool": "sfs_record",
+            "params": {
+              "record": "002986:Starfield.esm",
+              "view": "raw"
+            }
+          },
+          {
+            "tool": "sfs_record",
+            "params": {
+              "record": "002986:Starfield.esm",
+              "view": "raw",
+              "fields": "DATA"
+            }
+          },
+          {
+            "tool": "sfs_record",
+            "params": {
+              "record": "002986:Starfield.esm",
+              "view": "raw",
+              "fields": "XXXY"
+            }
+          }
+        ],
+        "pass_if": [
+          {
+            "name": "cut with the way to see it whole; whole when named; a wrong signature refused",
+            "all": [
+              {
+                "call": 1,
+                "part": "out",
+                "matches": "… \\(72 more\\)"
+              },
+              {
+                "call": 1,
+                "part": "out",
+                "matches": "is cut: name its signature in fields \\(fields DATA\\) to see it whole"
+              },
+              {
+                "call": 2,
+                "part": "out",
+                "matches": "DATA\\s+136  whole, 32 bytes a line"
+              },
+              {
+                "call": 2,
+                "part": "out",
+                "matches": "(?m)^  0080  00 00 00 00 00 00 00 00$"
+              },
+              {
+                "call": 2,
+                "part": "out",
+                "matches": "1 of 4 subrecords shown whole \\(136 of 209 bytes\\): DATA"
+              },
+              {
+                "call": 2,
+                "part": "out",
+                "not_matches": "more\\)"
+              },
+              {
+                "call": 3,
+                "matches": "The record has no subrecord XXXY\\. Its subrecords: EDID, FULL, DATA, DNAM"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "n": 182,
+      "title": "a page of long values ends by its size, not by the rows asked for",
+      "before": "SELECT * over a type with megabytes in a column and a high rows held every whole value of the page in memory (SurfaceTree: stopped at 2 GB, exit 1).",
+      "form": {
+        "calls": [
+          {
+            "tool": "sfs_query",
+            "params": {
+              "plugins": "kgcdoom.esm",
+              "rows": 1000,
+              "max_chars": 6000,
+              "sql": "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) SELECT i, replace(hex(zeroblob(50000)), '0', 'x') AS t FROM n ORDER BY i"
+            }
+          }
+        ],
+        "pass_if": [
+          {
+            "name": "long values cut, the page ended, a cursor for the rest",
+            "all": [
+              {
+                "part": "out",
+                "matches": "… \\(100,000 characters\\)"
+              },
+              {
+                "part": "all",
+                "matches": "\\[more\\] \\d+ of 1,000 rows shown\\. Next: cursor"
+              },
+              {
+                "code": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "n": 183,
+      "title": "query knows formid() and formkey(number, plugin), and Plugins counts records and groups",
+      "before": "No way to get a FormKey's number in SQL (CAST of '0x…' gives 0); Plugins had the header's NumRecords only.",
+      "form": {
+        "calls": [
+          {
+            "tool": "sfs_query",
+            "params": {
+              "plugins": "Starfield.esm",
+              "sql": "SELECT formid('07A120:Starfield.esm') AS a, formkey(500000, 'Starfield.esm') AS b, sig(formkey(10630, 'Starfield.esm')) AS c"
+            }
+          },
+          {
+            "tool": "sfs_query",
+            "params": {
+              "sql": "SELECT Plugin, NumRecords - Records AS d, Groups > 0 AS g FROM Plugins WHERE Plugin IN ('Starfield.esm', 'Constellation.esm') ORDER BY Plugin"
+            }
+          }
+        ],
+        "pass_if": [
+          {
+            "name": "the functions answer and the counts are there",
+            "all": [
+              {
+                "call": 1,
+                "part": "out",
+                "matches": "\\| 500000 \\| 07A120:Starfield\\.esm \\| MGEF \\|"
+              },
+              {
+                "call": 2,
+                "part": "out",
+                "matches": "\\| Constellation\\.esm \\| 1 \\| 1 \\|"
+              },
+              {
+                "call": 2,
+                "part": "out",
+                "matches": "\\| Starfield\\.esm \\| 1 \\| 1 \\|"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "n": 184,
+      "title": "loadorder gives the game's order: blueprint plugins after every other",
+      "before": "BlueprintShips-Starfield.esm stood fourth with slot 01, which the running game gives ShatteredSpace.esm; 7 of 9 checked plugins had another slot than the game's.",
+      "form": {
+        "calls": [
+          {
+            "tool": "sfs_loadorder",
+            "params": {
+              "limit": 2000
+            }
+          }
+        ],
+        "pass_if": [
+          {
+            "name": "ShatteredSpace.esm 01, SFBGS00D.esm and SFBGS050.esm before SFBGS003.esm, the blueprint plugins the last rows, and the answer says so",
+            "all": [
+              {
+                "part": "out",
+                "matches": "\\| 3 \\| yes \\| 01 \\| ShatteredSpace\\.esm \\|"
+              },
+              {
+                "part": "out",
+                "matches": "\\| 4 \\| yes \\| 02 \\| SFBGS00D\\.esm \\|"
+              },
+              {
+                "part": "out",
+                "matches": "The order is the game's: its own plugins in its own order, then plugins\\.txt's, then the blueprint plugins"
+              },
+              {
+                "part": "out",
+                "matches": "(?s)BlueprintShips-Starfield\\.esm \\|[^\\n]*\\n\\| \\d+ \\| yes \\| [0-9A-F]{2} \\| BlueprintShips-SFBGS050\\.esm"
+              },
+              {
+                "part": "out",
+                "not_matches": "(?s)BlueprintShips-SFBGS050\\.esm.*\\| yes \\| (FE|FD):"
+              },
+              {
+                "part": "out",
+                "matches": "\\| 6 \\| yes \\| FD:00 \\| SFBGS003\\.esm \\|"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

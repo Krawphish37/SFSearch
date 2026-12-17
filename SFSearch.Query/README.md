@@ -178,6 +178,6 @@ SFSearch.Query.Tests/bin/Release/net10.0/sfsquery-tests.exe "<Data folder>" --re
 ```
 - The runner's options are listed at the top of `SFSearch.Query.Runner\Program.cs`. Its scratch folder is `%TEMP%\sfsquery-scratch` unless `--scratch` or `SFSQUERY_SCRATCH` names another. Exit code 7 means "not run: the estimate is over the limit".
 - The tests' work folder is `%TEMP%\sfsquery-tests` unless `--work` names another. `--heavy` adds the check on Starfield.esm's placed objects against Mutagen's own walk over them: run that alone, on a PC with memory to spare.
-- The stored queries have four tests: `stored-format`, `stored-shipped`, `stored-mutagen`, `stored-timing`. (`stored-macros`, which held them against SFSearch 1.x's `Q` macros, was retired on 2026-11-15: 2.0 removed `Q`. `stored-mutagen` holds their answers against Mutagen.)
+- The stored queries have five tests: `stored-format`, `stored-shipped`, `stored-mutagen`, `stored-walks` (`unused` and `npc-template` against Mutagen's links and a template walk over its winning records), `stored-timing`. (`stored-macros`, which held them against SFSearch 1.x's `Q` macros, was retired on 2026-11-15: 2.0 removed `Q`. `stored-mutagen` holds their answers against Mutagen.)
 - `sfsquery --saved list | show <name> | check [<name>] | run <name> parameter=value … | save <name> --file q.sql` works with the stored queries (`queries\README.md`).
 - Nothing is ever written to the Data folder.

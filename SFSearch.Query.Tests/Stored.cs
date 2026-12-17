@@ -227,6 +227,8 @@ static class Stored
         new("zero-bounds", $"plugin={KGC}", new[] { 3 }),
         new("weapon-ammo", $"plugin={A74}", new[] { 3 }), new("weapon-ammo", $"plugin={SF} ammo=777mm", new[] { 21 }),
         new("keyword-users", $"plugin={SF} keyword=WeaponTypeShotgun type=Weapon", new[] { 5 }),
+        new("unused", $"plugin={KGC}", new[] { 1 }), new("unused", $"plugin={KGC} all=1 type=COBJ", new[] { 55 }),
+        new("npc-template", "record=LvlCrimsonFleet_Boss_Male_Aggro", new[] { 1, 2 }), new("npc-template", $"from={KGC} part=Inventory", new[] { 16 }),
     };
 
     public static string Shipped(Ctx c)

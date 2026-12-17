@@ -275,10 +275,14 @@ static class MutagenOrder
         if (_loaded != null) return _loaded;
         // The plugins and their order from Mutagen's own reading of plugins.txt, Starfield.ccc and the implicit list
         var listings = Mutagen.Bethesda.Plugins.Order.LoadOrder.GetLoadOrderListings(GameRelease.Starfield, c.Data, throwOnMissingMods: false).ToList();
-        var names = listings.Where(l => l.Enabled).Select(l => l.ModKey.FileName.String).Where(n => File.Exists(Path.Combine(c.Data, n))).ToList();
+        var listed = listings.Where(l => l.Enabled).Select(l => l.ModKey.FileName.String).Where(n => File.Exists(Path.Combine(c.Data, n))).ToList();
         var mine = c.Index.Plugins.Where(p => p.Order.Enabled).OrderBy(p => p.Order.Position).Select(p => p.Name).ToList();
+        // Which plugins are loaded is Mutagen's reading; their order is the running game's, which the header index gives
+        // and Mutagen's list doesn't (GAPS S219: blueprint plugins last, also one no list names; sfsindex-tests game-order)
+        var names = mine.Where(n => listed.Contains(n, StringComparer.OrdinalIgnoreCase) || n.StartsWith(SFSearch.Index.LoadOrder.BlueprintPrefix, StringComparison.OrdinalIgnoreCase)).ToList();
+        Check(listed.All(n => mine.Contains(n, StringComparer.OrdinalIgnoreCase)), "a plugin Mutagen's load order has enabled isn't loaded in the header index");
         OrderNote = names.SequenceEqual(mine, StringComparer.OrdinalIgnoreCase)
-            ? $"Mutagen's own load order and the header index's are the same {names.Count} plugins in the same order"
+            ? $"the {listed.Count} enabled plugins of Mutagen's own load order, in the game's order as the header index gives it{(names.Count > listed.Count ? $", with {names.Count - listed.Count} blueprint plugin(s) no list names" : "")}"
             : $"Mutagen's own load order has {names.Count} enabled plugins, the header index's {mine.Count}; first difference at {Enumerable.Range(0, Math.Min(names.Count, mine.Count)).FirstOrDefault(i => !names[i].Equals(mine[i], StringComparison.OrdinalIgnoreCase), -1)}";
         var mods = new List<IStarfieldModGetter>();
         foreach (string n in names)

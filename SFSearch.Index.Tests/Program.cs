@@ -35,6 +35,7 @@ var tests = new (string Name, Func<Ctx, string> Run)[]
     ("index-all", Tests.IndexAll),
     ("lookups", Tests.Lookups),
     ("load-order", Tests.LoadOrderMatchesMutagen),
+    ("game-order", GameOrderTests.Run),
     ("mutagen", Tests.EqualsMutagen),
     ("older-master", Tests.OlderMaster),
     ("today-index", Tests.EqualsTodaysIndex),

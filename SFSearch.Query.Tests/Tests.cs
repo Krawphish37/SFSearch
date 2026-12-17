@@ -369,8 +369,10 @@ static class Tests
         var one = c.Ok(sql, SF);
         var p = c.Index.Plugin(SF)!;
         Check(one.Sources.Count == 1 && one.Sources[0].Plugin == SF && one.Sources[0].Bytes == new FileInfo(p.Path).Length && one.Sources[0].ContentKey == p.ContentKey.ToString(), "the source must be the plugin's size and content key");
+        // The three columns are read from the records' own bytes since 2026-11-16 (fa8e58c), so the second run's cost names
+        // them as named columns; until 2026-12-17 this check still expected the whole view's "Weapon already read"
         string text = c.Engine.Run(new QueryRequest { Sql = sql, Plugins = new[] { SF } }).ToText();
-        Check(text.StartsWith("| EditorID | AttackDamage | FormKey |\n|---|---|---|\n") && text.Contains($"[source] Starfield.esm {AnswerSource.Size(p.Stamp.Length)}, key {p.ContentKey.ToString()[..8]}") && text.Contains("\n[cost] ") && text.Contains("Weapon already read"),
+        Check(text.StartsWith("| EditorID | AttackDamage | FormKey |\n|---|---|---|\n") && text.Contains($"[source] Starfield.esm {AnswerSource.Size(p.Stamp.Length)}, key {p.ContentKey.ToString()[..8]}") && text.Contains("\n[cost] ") && text.Contains("Weapon (named columns) already read"),
             $"the text form must follow the output contract: {Cut(text[^Math.Min(300, text.Length)..])}");
         // A small character budget ends the page early and the cursor goes on from there
         var small = c.Engine.Run(new QueryRequest { Sql = sql, Plugins = new[] { SF }, PageRows = 40 });
@@ -421,6 +423,28 @@ static class Tests
         int differ = texts.Rows.Count(r => r[1] != null && r[2] != null && !Equals(r[1], r[2]));
         var nulls = Rows(c.Ok("SELECT edid(NULL), edid('nonsense'), edid('FFFFFF:Starfield.esm'), name('FFFFFF:Starfield.esm'), winner('000001:notthere.esm'), text(NULL), text('plain')", SF));
         Check(nulls[0] == " |  |  |  |  |  | plain", $"the functions give NULL for what isn't there: {nulls[0]}");
+        // GAPS S223: formid() gives a FormKey's number, formkey(number, plugin) makes a FormKey of a number
+        var ids = c.Ok("SELECT FormKey, formid(FormKey), formkey(formid(FormKey), 'Starfield.esm'), sig(formkey(formid(FormKey), 'Starfield.esm')) FROM Weapon", SF);
+        Same("formid and formkey(number, plugin) of every weapon", Rows(ids), c.Mod(SF).Weapons.Select(w => Row(w.FormKey, (long)w.FormKey.ID, w.FormKey, "WEAP")).ToList(), ordered: false);
+        var range = c.Ok("SELECT count(*) FROM Weapon WHERE formid(FormKey) BETWEEN 4096 AND 500000", SF);
+        Check((long)range.Rows[0][0]! == c.Mod(SF).Weapons.Count(w => w.FormKey.ID is >= 4096 and <= 500000), "a range of formid() doesn't count the weapons Mutagen has in it");
+        var idNulls = Rows(c.Ok("SELECT formid(NULL), formid('nonsense'), formid('07A120:Starfield.esm'), formkey(NULL, 'Starfield.esm'), formkey(16777216, 'Starfield.esm'), formkey(-1, 'Starfield.esm'), formkey(500000, ''), formkey(500000, 'Starfield.esm')", SF));
+        Check(idNulls[0] == " |  | 500000 |  |  |  |  | 07A120:Starfield.esm", $"formid and formkey give NULL for what isn't a FormKey or a record number: {idNulls[0]}");
+        // GAPS S220: a page ends when it holds as many characters as it may, however many rows were asked for; a long value
+        // is kept as its start and its length when the page is for the text form
+        const string big = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100) SELECT i, replace(hex(zeroblob(5000)), '0', 'x') AS t FROM n ORDER BY i";
+        var early = Must(c.Engine.Run(new QueryRequest { Sql = big, Plugins = new[] { SF }, PageRows = 1_000_000, PageChars = 25_000 }), big);
+        Check(early.Rows.Count == 3 && early.TotalRows == 100 && early.Cursor != null && early.Rows.All(r => r[1] is string s && s.Length == 10_000)
+              && early.Notes.Any(x => x.StartsWith("The page ends after 3 rows", StringComparison.Ordinal)),
+            $"a page that may hold 25,000 characters should end after 3 rows of 10,000 and say so: {early.Rows.Count} rows, notes {string.Join(" / ", early.Notes)}");
+        var rest = Must(c.Engine.Run(new QueryRequest { Sql = big, Plugins = new[] { SF }, PageRows = 1_000_000, PageChars = 25_000, Cursor = early.Cursor }), big);
+        Check(rest.Rows.Count == 3 && (long)rest.Rows[0][0]! == 4, $"the cursor of a page that ended early should give the next rows: {rest.Rows.Count} rows from {rest.Rows[0][0]}");
+        var cutPage = Must(c.Engine.Run(new QueryRequest { Sql = big, Plugins = new[] { SF }, PageRows = 1_000_000, CellChars = QueryAnswer.TextCell, PageChars = 25_000 }), big);
+        Check(cutPage.Rows.Count > 30 && cutPage.Rows.All(r => r[1] is CutCell { Length: 10_000 } k && k.Head.Length <= QueryAnswer.TextCell)
+              && cutPage.ToText().Contains("(10,000 characters", StringComparison.Ordinal),
+            $"with values cut for the text form a page holds many more rows, each long value as its start and its length: {cutPage.Rows.Count} rows; {Cut(cutPage.ToText(2000), 300)}");
+        var whole = c.Ok(big, SF);
+        Check(whole.Rows.Count == 100 && whole.Rows.All(r => r[1] is string), "a caller that sets no limit gets every row with whole values, as before");
         return $"edid(), name(), winner() and versions() equal Mutagen for all {winners.Count:N0} winning weapons of the load order; the Name column and text(value, 'de' / 'French' / 'pl') equal Mutagen's lookup by language for {texts.Rows.Count} weapons of Starfield.esm ({differ} have a German name that differs from the English one); a FormKey that isn't there gives NULL";
     }
 

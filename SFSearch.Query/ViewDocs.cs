@@ -105,6 +105,8 @@ public static class ViewDocs
             ("InteriorCellCount", "integer", "INCC, the interior cell count (NULL when absent)"),
             ("Subrecords", "text", "the header's subrecord signatures, each once, in the file's order (HEDR CNAM MAST ONAM INTV INCC)"),
             ("HeaderSize", "integer", "the header record's size in bytes, after its 24-byte record header"), ("FileSize", "integer", "the plugin file's size in bytes"),
+            ("Records", "integer", "the records the file holds, counted from the file itself; the header (TES4) isn't one of them. NULL when the plugin couldn't be read"),
+            ("Groups", "integer", "the groups (GRUP) the file holds, top-level and nested, counted from the file itself. A writer counts NumRecords as Records + Groups or as Records + 1"),
         }),
     };
 

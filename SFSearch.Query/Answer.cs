@@ -32,6 +32,16 @@ public sealed class QueryRequest
     public string? Cursor { get; init; }
     /// <summary>The text form of the answer stays under this many characters (about 6,000 tokens).</summary>
     public int MaxChars { get; init; } = 24000;
+    /// <summary>
+    /// For an answer that is shown as text (GAPS S220): a text or byte value longer than this is kept as a
+    /// <see cref="CutCell"/>, its start and its length, which is all the text form shows of it. 0 (the default, and what a
+    /// caller that uses the values needs): every value whole.
+    /// </summary>
+    public int CellChars { get; init; }
+    /// <summary>The page ends early, after at least one row, once its rows hold this many characters; the cursor goes
+    /// on from there. 0 (the default): only <see cref="PageRows"/> ends a page. With it a page of rows that are megabytes
+    /// each (SELECT * of SurfaceTree: 3 MB of JSON a row) can't take the command past its memory.</summary>
+    public long PageChars { get; init; }
     /// <summary>The language of text columns. Null: the engine's.</summary>
     public string? Language { get; init; }
     /// <summary>Values for the parameters the SQL names (<c>:plugin</c>, <c>:record</c>), by name without the colon. They are
@@ -101,8 +111,36 @@ public sealed record HeavyEstimate(double Seconds, long MemoryMB, string What)
     }
 }
 
+/// <summary>A long value of which only the start was kept (<see cref="QueryRequest.CellChars"/>): its start as read, and
+/// the length the text form says it has.</summary>
+public sealed record CutCell(string Head, long Length)
+{
+    public override string ToString() => Head;
+
+    /// <summary>The value itself when it fits; else its start, enough of it to fill a cell of <paramref name="max"/>
+    /// characters in the text form, with the length that form gives it (a | counts two there, a carriage return none).</summary>
+    public static object Of(string s, int max)
+    {
+        if (s.Length <= max) return s;
+        long shown = s.Length; int head = -1, got = 0;
+        for (int i = 0; i < s.Length; i++)
+        {
+            char ch = s[i];
+            if (ch == '|') { shown++; got += 2; } else if (ch == '\r') shown--; else got++;
+            if (head < 0 && got >= max) head = i + 1;
+        }
+        return shown <= max ? s : new CutCell(s[..(head < 0 ? s.Length : head)], shown);
+    }
+
+    /// <summary>The same for bytes, which the text form writes as 0x and two digits a byte.</summary>
+    public static object Of(byte[] b, int max)
+        => 2 + 2L * b.Length <= max ? b : new CutCell("0x" + Convert.ToHexString(b, 0, Math.Min(b.Length, max / 2 + 1)), 2 + 2L * b.Length);
+}
+
 public sealed class QueryAnswer
 {
+    /// <summary>The longest value the text form shows whole.</summary>
+    public const int TextCell = 600;
     public List<string> Columns { get; } = new();
     /// <summary>The rows of this page.</summary>
     public List<object?[]> Rows { get; } = new();
@@ -147,7 +185,7 @@ public sealed class QueryAnswer
     };
 
     /// <summary>The answer as text under the output contract.</summary>
-    public string ToText(int maxChars = 24000, int maxCell = 600)
+    public string ToText(int maxChars = 24000, int maxCell = TextCell)
     {
         var sb = new StringBuilder();
         if (Error != null)
@@ -175,8 +213,11 @@ public sealed class QueryAnswer
                 var line = new StringBuilder("| ");
                 for (int i = 0; i < row.Length; i++)
                 {
+                    // A value cut while it was read (QueryRequest.CellChars) says its own length
+                    long length = row[i] is CutCell cut ? cut.Length : -1;
                     string cell = Cell(row[i]).Replace("|", "\\|").Replace("\r", "").Replace("\n", " ");
-                    if (cell.Length > maxCell) { cell = cell[..maxCell] + $"… ({cell.Length:N0} characters)"; cutCell = true; }
+                    if (length < 0) length = cell.Length;
+                    if (length > maxCell) { cell = cell[..Math.Min(maxCell, cell.Length)] + $"… ({length:N0} characters)"; cutCell = true; }
                     line.Append(cell).Append(i + 1 < row.Length ? " | " : " |");
                 }
                 // The page ends early when the text would grow past its limit; the cursor then starts at the first row left out

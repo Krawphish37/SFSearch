@@ -24,6 +24,9 @@ public sealed class PluginHeader
 {
     public const int RecordHeaderLength = 24;
     public const uint SmallFlag = 0x100, MediumFlag = 0x400, MasterFlag = 0x1, LocalizedFlag = 0x80;
+    /// <summary>The header flag of a blueprint plugin (BlueprintShips-Starfield.esm): the game loads such a plugin after
+    /// every other one (GAPS S219).</summary>
+    public const uint BlueprintFlag = 0x800;
     internal const uint Tes4 = 0x34534554, Mast = 0x5453414D, Xxxx = 0x58585858;
     const uint Hedr = 0x52444548, Cnam = 0x4D414E43, Snam = 0x4D414E53, Onam = 0x4D414E4F, Incc = 0x43434E49;
 

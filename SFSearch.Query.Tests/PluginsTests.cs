@@ -37,7 +37,7 @@ static class PluginsTests
         var one = c.Ok("SELECT count(*) FROM Plugins", "kgcdoom.esm");
         Check((long)one.Rows[0][0]! == inData.Count, $"Plugins with the scope kgcdoom.esm has {one.Rows[0][0]} rows, not {inData.Count}");
 
-        int checkedFields = 0;
+        int checkedFields = 0, walked = 0;
         var bad = new List<string>();
         void Same(string plugin, string what, object? view, object? want)
         {
@@ -78,7 +78,30 @@ static class PluginsTests
             Same(p.Name, "FileSize", V("FileSize"), new FileInfo(p.Path).Length);
             Same(p.Name, "LoadOrder", V("LoadOrder"), p.Order.Enabled ? p.Order.Position : null);
             Same(p.Name, "Slot", V("Slot"), p.Order.Enabled ? p.Order.Slot : null);
+            // GAPS S218: the records and the groups the file really holds, counted here by walking a plugin of up to 40 MB
+            // from its first byte (the header's NumRecords is only what the tool that saved the file wrote)
+            if (p.Segment != null && p.Stamp.Length <= 40L << 20)
+            {
+                var file = File.ReadAllBytes(p.Path);
+                long records = 0, groups = 0; int at = 0;
+                while (at + 24 <= file.Length)
+                {
+                    bool group = file[at] == 'G' && file[at + 1] == 'R' && file[at + 2] == 'U' && file[at + 3] == 'P';
+                    if (group) { groups++; at += 24; continue; }
+                    if (at > 0) records++;
+                    at += 24 + (int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at + 4));
+                }
+                Same(p.Name, "Records", V("Records"), records);
+                Same(p.Name, "Groups", V("Groups"), groups);
+                walked++;
+            }
+            else
+            {
+                Same(p.Name, "Records", V("Records"), p.Segment?.Count);
+                Same(p.Name, "Groups", V("Groups"), p.Segment?.Groups);
+            }
         }
+        Check(walked >= 5, $"only {walked} plugins of up to 40 MB were walked for their records and groups");
         Check(bad.Count == 0, $"{bad.Count} field(s) differ: {string.Join("; ", bad)}");
 
         // J62's scan again, by its own reading of each file's first record: the plugins with the most masters, the flag
@@ -130,7 +153,7 @@ static class PluginsTests
         Check(typed.Notes.Any(n => n.Contains("The view Plugins has every plugin's header")), "the empty StarfieldModHeader view doesn't point at Plugins");
 
         c.Save("plugins.tsv", new[] { string.Join("\t", a.Columns) }.Concat(a.Rows.Select(r => string.Join("\t", r.Select(v => v?.ToString() ?? "")))));
-        return $"{rows.Count} plugins in Data, {checkedFields:N0} fields held against Mutagen's ModHeader, the raw TES4 record and the header index, all equal. "
+        return $"{rows.Count} plugins in Data, {checkedFields:N0} fields held against Mutagen's ModHeader, the raw TES4 record and the header index, all equal; Records and Groups counted again in {walked} plugins' own bytes. "
             + $"J62's scan again: the most masters {most} ({string.Join(", ", mostScan)}); flag 0x800 on {x800Scan.Count} ({string.Join(", ", x800Scan)}); "
             + $"{flagKinds.Count} flag values; {withData} headers with a DATA; {dark} plugins need darkstar.esm";
     }

@@ -43,7 +43,8 @@ namespace SFSearch.Engine
                           fields    the fields named with --fields: their values, with the default for a field the record leaves out
                                     (a name is a Mutagen path: AttackDamage, Keywords[0], Components[*].SpaceshipAIActor)
                           json      the record as Mutagen's JSON: every value, field names as SQL and paths use them
-                          raw       the record as the file has it: its header and every subrecord's bytes
+                          raw       the record as the file has it: its header and every subrecord's bytes (a subrecord of over 64 bytes is cut;
+                                    --fields <signature,...> shows those subrecords alone and whole: --fields DATA)
                           versions  every plugin that holds the record, in load order, the winner marked
                           evidence  for the fields named with --fields: the file's bytes beside the Mutagen field and the xEdit path
                           verify    the JSON turned back into a record, written by Mutagen, compared with the file's bytes
@@ -278,7 +279,7 @@ namespace SFSearch.Engine
                     string readFrom = ReadFrom(eng, pick);
                     if (view == "raw")
                     {
-                        lines.AddRange(Split(engine.RawText(pick.Ref, 64)));
+                        lines.AddRange(Split(engine.RawText(pick.Ref, 64, fields.Count > 0 ? fields : null)));
                         if (lines.Count > 0) lines[0] = ProblemNotes.Label(info);
                         lines.Insert(Math.Min(2, lines.Count), readFrom);
                         head = Math.Min(3, lines.Count);

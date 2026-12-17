@@ -78,10 +78,11 @@ namespace SFSearch.Engine
             what = what.Trim().Trim('"');
             string? filter = a.Text("filter");
             // *word*: a search of every field name, also for a word that is a record type's signature or name
-            bool search = what.Contains('*');
+            // A star inside a path's brackets (Traversals[*].Index: a list's entry) is the path's own, not a search (GAPS S221)
+            bool search = what.Replace("[*]", "").Contains('*');
             if (search)
             {
-                what = what.Replace("*", "").Trim();
+                what = what.Replace("[*]", "\u0001").Replace("*", "").Replace("\u0001", "[*]").Trim();
                 if (what.Length == 0) { answer.Fail("describe got only a star to search for", "give the word between the stars: describe *ammo* lists the fields, in every record type, whose name holds \"ammo\"", 2); return; }
                 if (filter != null) { answer.Fail($"describe *{what}* searches every record type's field names, and a filter was given too (\"{filter}\")", $"for one type's fields give the type and the word: describe {filter} {what}", 2); return; }
             }

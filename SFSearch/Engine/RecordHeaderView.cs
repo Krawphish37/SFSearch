@@ -79,7 +79,7 @@ namespace SFSearch.Engine
                 if (view == "raw")
                 {
                     // As the raw view of a record: the label, what the file holds, then where it was read from
-                    lines.AddRange(Split(engine.HeaderRawText(h)));
+                    lines.AddRange(Split(engine.HeaderRawText(h, 64, fields.Count > 0 ? fields : null)));
                     lines.Insert(Math.Min(2, lines.Count), readFrom);
                 }
                 else

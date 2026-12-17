@@ -18,19 +18,31 @@ public sealed class LoadOrderEntry
 }
 
 /// <summary>
-/// The load order, read the way Mutagen reads it for Starfield and with no Mutagen:
-/// the game's implicit plugins that are in Data, then Starfield.ccc's (those in Data), then plugins.txt, each plugin once.
-/// A line of plugins.txt is enabled when it starts with '*'.
+/// The load order as the running game makes it, with no Mutagen. Each plugin once: the game's own plugins that are in
+/// Data, in the game's order (<see cref="Implicit"/>); Starfield.ccc's plugins that are in Data; plugins.txt's, in its
+/// order; and last the blueprint plugins (the header flag 0x800), also one no list names when Data holds it as
+/// BlueprintShips-&lt;a loaded plugin&gt;. A line of plugins.txt is enabled when it starts with '*'.
+/// This is the game's own list of its files, read from its memory (GAPS S219; game 1.16.244, 46 plugins, 2026-12-17:
+/// the one list the data handler keeps, of which its three slot arrays, Full, Light and Medium, are each the files of
+/// that size in the same order, and each file's own index says the same). Mutagen 0.55 lists the game's own plugins
+/// otherwise (BlueprintShips-Starfield.esm fourth, SFBGS006 and SFBGS007 first of the SFBGS ones), which gave 7 of 9
+/// checked plugins another slot than the game's.
 /// </summary>
 public static class LoadOrder
 {
-    /// <summary>The plugins Starfield loads without being told to, in order (Mutagen 0.55's list).</summary>
+    /// <summary>The plugins Starfield loads without being told to, in the order of the running game's own list: SFBGS00D
+    /// and SFBGS050 before the other SFBGS plugins, the two blueprint plugins last (<see cref="Build"/> puts every
+    /// blueprint plugin after the mods). An SFBGS plugin that isn't here (sfbgs00b.esm, sfbgs021.esm) is a plugin of
+    /// plugins.txt like any other.</summary>
     public static readonly IReadOnlyList<string> Implicit = new[]
     {
-        "Starfield.esm", "Constellation.esm", "OldMars.esm", "BlueprintShips-Starfield.esm", "ShatteredSpace.esm",
-        "SFBGS006.esm", "SFBGS007.esm", "SFBGS003.esm", "SFBGS008.esm", "SFBGS004.esm", "SFBGS00D.esm", "SFBGS047.esm",
-        "SFBGS050.esm", "BlueprintShips-SFBGS050.esm",
+        "Starfield.esm", "Constellation.esm", "OldMars.esm", "ShatteredSpace.esm", "SFBGS00D.esm", "SFBGS050.esm",
+        "SFBGS003.esm", "SFBGS004.esm", "SFBGS006.esm", "SFBGS007.esm", "SFBGS008.esm", "SFBGS047.esm",
+        "BlueprintShips-Starfield.esm", "BlueprintShips-SFBGS050.esm",
     };
+
+    /// <summary>What a base plugin's blueprint plugin is named: BlueprintShips-Starfield.esm for Starfield.esm.</summary>
+    public const string BlueprintPrefix = "BlueprintShips-";
 
     /// <summary>Starfield's own plugins.txt: %LOCALAPPDATA%\Starfield\Plugins.txt.</summary>
     public static string DefaultPluginsTxt =>
@@ -78,7 +90,10 @@ public static class LoadOrder
     /// no list names, by name. Slots are given to the enabled plugins that are in Data, counted per size.
     /// </summary>
     /// <param name="inData">Every plugin file that is there: its name, size style and length.</param>
-    public static List<LoadOrderEntry> Build(IReadOnlyDictionary<string, (MasterStyle Size, long Length)> inData, IEnumerable<string>? pluginsTxtLines, IEnumerable<string>? cccLines, List<string>? badLines = null)
+    /// <param name="blueprint">The plugins whose header has the Blueprint flag (<see cref="PluginHeader.BlueprintFlag"/>):
+    /// the game loads them after every other plugin, in the order the lists give them among themselves.</param>
+    public static List<LoadOrderEntry> Build(IReadOnlyDictionary<string, (MasterStyle Size, long Length)> inData, IEnumerable<string>? pluginsTxtLines, IEnumerable<string>? cccLines, List<string>? badLines = null,
+        IReadOnlySet<string>? blueprint = null)
     {
         var plugins = pluginsTxtLines == null ? new List<(string Name, bool Enabled)>() : ParsePluginsTxt(pluginsTxtLines, badLines);
         var listed = new List<(string Name, bool Enabled)>();
@@ -92,6 +107,18 @@ public static class LoadOrder
             foreach (var c in ccc) listed.Add((c.Name, true));
         }
         listed.AddRange(plugins);
+        // A blueprint plugin no list names is loaded with the plugin it is named for (blueprintships-sfta03.esm with
+        // sfta03.esm: the game's list has it after BlueprintShips-SFBGS050.esm, loaded), in that plugin's place
+        // among the blueprint plugins
+        if (blueprint is { Count: > 0 })
+            foreach (var (name, enabled) in listed.ToList())
+            {
+                string ships = BlueprintPrefix + name;
+                if (enabled && inData.ContainsKey(name) && blueprint.Contains(ships) && inData.ContainsKey(ships)
+                    && !listed.Any(l => l.Name.Equals(ships, StringComparison.OrdinalIgnoreCase))) listed.Add((ships, true));
+            }
+        // The blueprint plugins after every other, each group in its own order (a stable sort)
+        if (blueprint is { Count: > 0 }) listed = listed.OrderBy(l => blueprint.Contains(l.Name) ? 1 : 0).ToList();
 
         var result = new List<LoadOrderEntry>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

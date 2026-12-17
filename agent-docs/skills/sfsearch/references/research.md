@@ -86,7 +86,7 @@ Arguments: `record`, `plugin`, `view`, `fields`. The record is read live from th
 | `full` | The card with every list and object open (a weapon: about 600 lines, in two or three answers) |
 | `fields` | The fields named in `fields`, by Mutagen path (`AttackDamage`, `Keywords[7]`, `Components[*].SpaceshipAIActor`). A field the record leaves out shows its default |
 | `json` | The record as Mutagen's JSON: every value, under the names SQL uses |
-| `raw` | The record as the file has it: the header and every subrecord's bytes. The header's FormID line says how it is stored and what it means ("FE001863: the Small (light) form, Small number 001, own record 0x863"); `check` counts the forms over the whole plugin |
+| `raw` | The record as the file has it: the header and every subrecord's bytes (one of over 64 bytes is cut; `fields` with subrecord signatures, `DATA` or `DATA,DNAM`, shows those whole). The header's FormID line says how it is stored and what it means ("FE001863: the Small (light) form, Small number 001, own record 0x863"); `check` counts the forms over the whole plugin |
 | `versions` | Every plugin that holds the record, in load order, the winner marked |
 | `evidence` | For the fields named: the file's bytes beside the Mutagen field and the xEdit path |
 | `verify` | The JSON turned back into a record, written by Mutagen and compared with the file's bytes. "equal" proves the JSON holds everything |
@@ -140,12 +140,21 @@ TNAM       4  00 00 00 00
 FNAM       4  00 00 00 00
 4 subrecords, 63 bytes
 
+> sfs_record {"record": "002986:Starfield.esm", "view": "raw", "fields": "DATA"}
+DATA     136  whole, 32 bytes a line, each after its offset in the subrecord
+  0000  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 7F 29 00 00 00 00 00 00 00 00 00 00
+  0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0060  00 00 00 00 00 00 34 80 B7 BA 00 8E 00 00 00 00 00 00 00 00 00 00 00 00 34 80 B7 BA 00 00 00 00
+  0080  00 00 00 00 00 00 00 00
+1 of 4 subrecords shown whole (136 of 209 bytes): DATA
+
 > sfs_record {"record": "2377CF:Starfield.esm", "view": "versions"}
 dn_CommonGun (2377CF:Starfield.esm) is held by 2 plugins. The game uses the version in SFBGS00D.esm.
 | Order | Plugin | Slot | Wins | EditorID there | Type | Bytes | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | ---: | :--- |
 | 0 | Starfield.esm | 00 |  | dn_CommonGun | INNR InstanceNamingRules | 3,211 | its own record |
-| 10 | SFBGS00D.esm | 03 | yes | dn_CommonGun | INNR InstanceNamingRules | 3,401 | an override |
+| 4 | SFBGS00D.esm | 02 | yes | dn_CommonGun | INNR InstanceNamingRules | 3,401 | an override |
 
 > sfs_record {"record": "0076BE:kgcdoom.esm", "view": "verify"}
 …
@@ -260,7 +269,7 @@ Used by 9 field(s): AcousticSpace.SoundDetectionLevel, Door.SoundLevel, Explosio
 Error: Weapon has no field "BaseDamage". Fix: the nearest real names: AttackDamage (Float, WDMG, xEdit name "Base Damage"); MeleeBashDamage (Float, WMEL, xEdit name "Bash Damage"); BaseValue (UInt32, WGEN).
 ```
 How to read a row:
-- **Path** is the name to use: a column in SQL (`AttackDamage`), a path in `sfs_record`'s `fields`, a key in the JSON. `[*]` marks a list. `{DestructibleObjectComponent}` marks one kind of a field that can hold several kinds.
+- **Path** is the name to use: a column in SQL (`AttackDamage`), a path in `sfs_record`'s `fields`, a key in the JSON. `[*]` marks a list, and `sfs_describe` takes such a path as it is written (`Cell.Traversals[*].Index`). `{DestructibleObjectComponent}` marks one kind of a field that can hold several kinds.
 - **Type** gives the kind, the size and the offset inside the subrecord (`Float, 4 B @0`). `FormLink → DamageType` is a link, with the record type it points at.
 - **Notes:** "may be absent" means the field can be missing; without it, a value the record leaves out is the default. A field Mutagen has no real name for yet is marked unknown and is still shown everywhere, with its bytes.
 - **xEdit name** is xEdit's own name for the field. The readable name the card and the views use is xEdit's, except where xEdit's is no real name ("Unknown", "Unknown #2", "Unused", or only a signature such as "CTDA"): there SFSearch keeps its own (Mutagen's name, spaced out: COBJ's `Flags` reads "Flags", xEdit `\RECF - Unknown`), and xEdit's stays in this column.
@@ -346,7 +355,7 @@ Arguments: `kind`, `a`, `b`, `record`, `record_b`, `expect`, `match`, `as`, `fil
 dn_CommonGun (2377CF:Starfield.esm), INNR InstanceNamingRules: 2 loaded plugins hold it.
 Winner: SFBGS00D.esm.
 - Starfield.esm (load order 0, slot 00; the record's own plugin): the first version.
-- SFBGS00D.esm (load order 10, slot 03; override, WINNER): changes 1 field against Starfield.esm:
+- SFBGS00D.esm (load order 4, slot 02; override, WINNER): changes 1 field against Starfield.esm:
     Rules [matched by Index, by position]: Rules[0].Names[10000 #2].Text: "Tesla" (9 languages) → "Tesla" (Polish changes); Rules[0].Names[10000 #4].Text: "Shattering" (9 languages) → "Shattering" (Japanese changes); … 19 more
 [source] Starfield.esm 1.36 GB, key d1c0e07a, strings 4b75842f; SFBGS00D.esm 97.3 MB, key 18a5181b, strings 9d905ea9; load order of 2026-11-10 06:48 (224 plugins loaded, 370 in Data)
 [cost] 101 ms; read 2 versions of one INNR
@@ -425,6 +434,7 @@ Arguments: `view`, `plugin`, `all`.
 | `changes` | What changed in Data since last time: plugins added, removed, back and updated, and the patches at risk. With `plugin`: its history. `all: true`: every change, not only the last 30 days |
 
 - **Slot** is the runtime prefix of a plugin's own records: `0A`, `FD:03`, `FE:09A` (FormIDs `FE09Axxx` in the console).
+- **The order and the slots are the running game's**, as its own list of files has them: Starfield.esm, Constellation.esm, OldMars.esm, ShatteredSpace.esm, SFBGS00D.esm, SFBGS050.esm, SFBGS003.esm, SFBGS004.esm, SFBGS006.esm, SFBGS007.esm, SFBGS008.esm, SFBGS047.esm (those that are in Data); then the plugins of plugins.txt in its order; then the blueprint plugins (`BlueprintShips-…`), which the game loads after every other plugin, also one no list names when the plugin it belongs to is loaded. A mod manager's own numbers can differ: Vortex's Mod Index puts the blueprint plugins right after ShatteredSpace.esm.
 - **The problems:** a missing master; a master that isn't loaded or loads late; overrides of a different type than their base (a patch built for an older version or size of a master); overrides of a record the master doesn't have; a FormKey held twice.
 - **The first `changes` call begins the history** (a small log under `kept\history` in the SFSearch home) and has nothing to compare with.
 

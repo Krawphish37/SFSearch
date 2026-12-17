@@ -146,7 +146,8 @@ namespace SFSearch.Engine
             answer.Line((cantLoad.Count == 0 ? "" : $"{loaded.Count} plugins enabled; {cantLoad.Count} of them can't be loaded (a master isn't in Data, or one of its masters can't be loaded): Mutagen's load order drops them and xEdit doesn't load them, so they are left out of queries and of the winners. ")
                 + $"{loaded.Count - cantLoad.Count} plugins loaded ({loaded.Count(e => e.Size == MasterStyle.Full && !cantLoad.Contains(e.Name))} Full, {loaded.Count(e => e.Size == MasterStyle.Medium && !cantLoad.Contains(e.Name))} Medium, {loaded.Count(e => e.Size == MasterStyle.Small && !cantLoad.Contains(e.Name))} {sizes.Name("Small")}), "
                 + $"{ix.Plugins.Count} in Data{(notInData > 0 ? $", {notInData} listed in plugins.txt but not in Data" : "")}."
-                + $"{(ask.All ? "" : " The plugins that aren't loaded are left out (all: true adds them).")} Slot is the runtime prefix of a plugin's own records: FE:09A means FormIDs FE09Axxx in the console.");
+                + $"{(ask.All ? "" : " The plugins that aren't loaded are left out (all: true adds them).")} Slot is the runtime prefix of a plugin's own records: FE:09A means FormIDs FE09Axxx in the console."
+                + (loaded.Any(e => ix.Plugin(e.Name)?.Header is { } bh && (bh.Flags & PluginHeader.BlueprintFlag) != 0) ? " The order is the game's: its own plugins in its own order, then plugins.txt's, then the blueprint plugins (BlueprintShips-...), which the game loads after every other, also when no list names them." : ""));
             answer.Line("| Pos | Loaded | Slot | Plugin | Size | File | Records | New | Overrides | Problems |");
             answer.Line("| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |");
             answer.HeaderLines = 3;

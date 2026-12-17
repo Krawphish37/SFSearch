@@ -52,6 +52,7 @@ var tests = new (string Name, Func<Ctx, string> Run)[]
     ("unknown-field", Tests.UnknownField),
     ("formid-reader", Tests.FormIdReaderEqualsIndex),
     ("raw-reader", Tests.RawReader),
+    ("raw-whole", Tests.RawWhole),
     ("plugin-changed", Tests.PluginChanged),
     ("strings-changed", StringsChanged.Run),
     ("missing-master", Tests.MissingMaster),

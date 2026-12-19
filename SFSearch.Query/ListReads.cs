@@ -221,7 +221,7 @@ public sealed partial class QueryEngine
                 reads.Add((v, ordered, dl, dl != null && RawList.For(v, ordered, _e._schema, typed) != null));
             }
             // The typed view joined to a list by FormKey: its named columns, of the copies of the FormKeys that hold the list
-            var typedCols = typedUse.SelectMany(kv => kv.Value).Where(c => !NotFields.Contains(c)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var typedCols = typedUse.SelectMany(kv => kv.Value).Where(c => IsField(typed, c)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             bool typedWhole = typedUse.Any(kv => kv.Value.Contains("Json")) || typedCols.Any(c => !typed.ByName.ContainsKey(c));
             if (reads.Count == 0 && typedUse.Count == 0) return true;   // every list's columns are in the scratch tables already
             // The records that hold the subrecords

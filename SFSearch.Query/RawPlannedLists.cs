@@ -145,7 +145,8 @@ sealed partial class RawList
                 for (int q = 0; q < after.Count; q++)
                 {
                     afterSlots[q] = At(obj + after[q]);
-                    if (afterSlots[q].Length == 0 || !Enum.TryParse(et, "Break" + q.ToString(System.Globalization.CultureInfo.InvariantCulture), out object? member) || member == null) return null;
+                    // (that break's member and every later one, as Mutagen's overlay holds it: LinkByteWalker.BreaksFrom)
+                    if (afterSlots[q].Length == 0 || !Enum.TryParse(et, LinkByteWalker.BreaksFrom(q, after.Count), out object? member) || member == null) return null;
                     long n = Convert.ToInt64(member, System.Globalization.CultureInfo.InvariantCulture);
                     values[q] = new byte[width];
                     for (int b = 0; b < width; b++) values[q][b] = (byte)(n >> (8 * b));

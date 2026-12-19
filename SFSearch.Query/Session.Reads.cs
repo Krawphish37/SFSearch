@@ -13,6 +13,14 @@ public sealed partial class QueryEngine
     {
         static readonly HashSet<string> NotFields = new(StringComparer.OrdinalIgnoreCase) { "", "FormKey", "EditorID", "Plugin", "IsOverride", "LoadOrder", "IsWinner", "Type", "rowid" };
 
+        /// <summary>Whether a column a statement names of a typed view is one of the record's fields, which a read has to
+        /// fetch. Type is the row's record type only in a view over several types (ObjectModification): in a view of
+        /// one type it is the record's own field of that name where it has one (a keyword's, a package's, a spell's).
+        /// Left out as "not a field", a read of named columns from the bytes never fetched it: the view's Type was
+        /// null in every row, and a statement that named it with another column got no rows (GAPS S224).</summary>
+        static bool IsField(ViewSpec typed, string c) => !NotFields.Contains(c)
+            || c.Equals("Type", StringComparison.OrdinalIgnoreCase) && !typed.IsUnion && typed.ByName.ContainsKey(c);
+
         bool Heavy(Estimate e) => e.Seconds > _e._options.HeavySeconds || e.MemoryMB > _e._options.HeavyMemoryMB;
 
         /// <summary>A read is heavy by its estimate, or by how many records it opens (QueryOptions.HeavyRecords).
@@ -54,7 +62,7 @@ public sealed partial class QueryEngine
                 var typed = _e.Views.Catalog(group.Key).Typed;
                 bool listUsed = group.Any(kv => kv.Key.IsList);
                 var typedCols = new HashSet<string>(group.Where(kv => !kv.Key.IsList).SelectMany(kv => kv.Value), StringComparer.OrdinalIgnoreCase);
-                var needed = typedCols.Where(c => !NotFields.Contains(c)).ToList();
+                var needed = typedCols.Where(c => IsField(typed, c)).ToList();
                 foreach (string sig in typed.Types.Select(t => _e._schema.SignatureOf(t)!).Distinct(StringComparer.Ordinal))
                 {
                     _usedSigs.Add(sig);

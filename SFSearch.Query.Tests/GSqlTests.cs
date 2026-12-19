@@ -516,12 +516,32 @@ static class GSqlTests
     /// table fixes.13 had written under the same name. Here a table under the name the old rule gave is left in the
     /// folder, holding rows no build would write, and the query must not see them.
     /// </summary>
+    /// <summary>GAPS S225: the schema's stamp is part of the key the scratch tables are named by, so a table read with
+    /// one schema is never used with another: another stamp gives another key, the schema's own gives the first again.</summary>
+    public static string SchemaStampKey(Ctx c)
+    {
+        var meta = c.Records.Schema.Model.Meta;
+        ScratchFile.SchemaStamp(meta);
+        string key = ScratchFile.BuildKey;
+        Check(meta.TryGetValue("Built", out var built) && built.Length > 0, "the schema has no Built stamp");
+        var other = new Dictionary<string, string>(meta) { ["HandLayoutsSha256"] = "another layout file" };
+        ScratchFile.SchemaStamp(other);
+        string changed = ScratchFile.BuildKey;
+        ScratchFile.SchemaStamp(meta);
+        Check(changed != key, $"another hand-read layout file gives the same key {key}");
+        Check(ScratchFile.BuildKey == key, $"the schema's own stamp gives {ScratchFile.BuildKey} the second time, {key} the first");
+        return $"the key is {key} with the schema's stamp (built {built}), {changed} with another layout file, and {key} again with the schema's own";
+    }
+
     public static string ScratchBuildKey(Ctx c)
     {
         string folder = Path.Combine(c.Work, "sql-buildkey");
         if (Directory.Exists(folder)) Directory.Delete(folder, true);
-        const string plugin = "atom74.esm";
-        var p = c.Index.Plugin(plugin) ?? throw new TestFailed($"{plugin} isn't in Data");
+        // A small plugin with keywords: a mod's where it is installed, else one of the game's own (2026-12-19: the test
+        // named atom74.esm alone and failed on a Data folder without that mod)
+        string plugin = new[] { "atom74.esm", "SFBGS003.esm" }.FirstOrDefault(n => c.Index.Plugin(n) != null)
+            ?? throw new TestFailed("neither atom74.esm nor SFBGS003.esm is in Data");
+        var p = c.Index.Plugin(plugin)!;
         string newName = ScratchFile.PluginFileName(p.ReadingKey, "English", p.Strings);
         Check(System.Text.RegularExpressions.Regex.IsMatch(ScratchFile.BuildKey, "^[0-9a-f]{8}$") && newName.Contains("-" + ScratchFile.BuildKey + "-", StringComparison.Ordinal),
             $"the file name {newName} doesn't carry the build key {ScratchFile.BuildKey}");

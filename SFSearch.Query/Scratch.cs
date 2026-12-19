@@ -47,7 +47,22 @@ public sealed class ScratchFile
     /// </summary>
     public static string BuildKey => _buildKey ??= Convert.ToHexString(XxHash128.Hash(Encoding.UTF8.GetBytes(string.Join("|",
         typeof(Mutagen.Bethesda.Starfield.IWeaponGetter).Assembly.ManifestModule.ModuleVersionId,
-        typeof(SFSearch.Records.ItemPlace).Module.ModuleVersionId, typeof(ScratchFile).Module.ModuleVersionId))))[..8].ToLowerInvariant();
+        typeof(SFSearch.Records.ItemPlace).Module.ModuleVersionId, typeof(ScratchFile).Module.ModuleVersionId, _schemaStamp))))[..8].ToLowerInvariant();
+
+    static string _schemaStamp = "";
+
+    /// <summary>
+    /// The schema's own stamp (when schema.db was made and from which inputs) is part of the build key (GAPS S225):
+    /// the schema decides which columns the bytes give and how, and it can change with no change to any library (a
+    /// hand-read layout, an annotation). Before this a table read with one schema was used again with the next by a
+    /// command run without the service. The query engine sets it as it starts, before any file is named.
+    /// </summary>
+    public static void SchemaStamp(IReadOnlyDictionary<string, string> meta)
+    {
+        string stamp = string.Join("|", new[] { "Built", "Generator", "MutagenCommit", "HandLayoutsSha256", "AnnotationsSha256" }.Select(k => meta.TryGetValue(k, out var v) ? v : ""));
+        if (stamp == _schemaStamp) return;
+        _schemaStamp = stamp; _buildKey = null;
+    }
 
     /// <summary>A plugin's file: named by its reading key and the language, and for a localized plugin with string files
     /// by their stamp too (GAPS S31): a table read before a string file changed is never used after it. The build key

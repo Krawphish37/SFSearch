@@ -166,11 +166,39 @@ namespace SFSearch
                     if (!File.Exists(marker) && !Directory.EnumerateFileSystemEntries(root).Any())
                         File.WriteAllText(marker, "SFSearch's scratch folder. The service empties it every time it starts: don't keep anything here.\n");
                     _marked = root;
+                    SweepOld(root, marker);
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
                 return root;
             }
+        }
+
+        /// <summary>How long a plain run leaves a scratch file that nothing has written since.</summary>
+        const int ScratchDays = 3;
+
+        /// <summary>
+        /// The service empties the scratch folder when it starts; where commands only ever run without it, nothing did,
+        /// and the folder grew with every plugin and every build asked about (GAPS S226). A plain run therefore removes,
+        /// once, the files nothing has written for <see cref="ScratchDays"/> days: only in a folder with SFSearch's
+        /// marker, and not while a service runs on this home (its workers know their files by name).
+        /// </summary>
+        static void SweepOld(string root, string marker)
+        {
+            try
+            {
+                if (!File.Exists(marker) || SessionServer.IsRunning()) return;
+                var before = DateTime.UtcNow.AddDays(-ScratchDays);
+                foreach (var f in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                {
+                    if (f.Equals(marker, StringComparison.OrdinalIgnoreCase)) continue;
+                    try { if (File.GetLastWriteTimeUtc(f) < before) File.Delete(f); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         /// <summary>kept\ under the home: what outlives a service start (the reports' history and decompiled scripts).</summary>

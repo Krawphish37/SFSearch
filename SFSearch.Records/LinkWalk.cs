@@ -651,6 +651,10 @@ public sealed class LinkByteWalker
     /// </summary>
     public static IReadOnlyList<string>? AfterBreaks(SchemaModel m, string obj) => ItemLocator.AfterBreaks(m, obj);
 
+    /// <summary>The state of data that ends at its i-th break of <paramref name="count"/>, as Mutagen's overlay holds it
+    /// (<see cref="ItemLocator.BreaksFrom"/>).</summary>
+    public static string BreaksFrom(int i, int count) => ItemLocator.BreaksFrom(i, count);
+
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SchemaModel, ConcurrentDictionary<string, HashSet<string>>> CutSets = new();
 
     /// <summary>The type's cut paths (<see cref="CutPaths"/>) as a set.</summary>
@@ -1468,7 +1472,7 @@ internal sealed partial class ItemLocator
             // the reader leaves quietly (if (dataFrame.Remaining < n) return null)
             int at = last == null ? -1 : Array.IndexOf(st.State.After!, last);
             if (passed) Unread(st.Path, "a field of its data block is read by Mutagen's hand-written code");
-            else if (at >= 0 && p == content.Length) _values!.Stated(st.Path, st.State.Def, "Break" + at.ToString(CultureInfo.InvariantCulture));
+            else if (at >= 0 && p == content.Length) _values!.Stated(st.Path, st.State.Def, BreaksFrom(at, st.State.After!.Length));
             else _values!.Stated(st.Path, st.State.Def, "0");
         }
     }
@@ -1553,12 +1557,22 @@ internal sealed partial class ItemLocator
     });
 
     /// <summary>Gives a derived state value for data of <paramref name="length"/> bytes (the object's, or the block's).</summary>
+    /// <summary>
+    /// The state of data that ends at its <paramref name="i"/>-th break, as Mutagen's overlay holds it and so as every
+    /// answer read through Mutagen shows it (GAPS S227): that break's member and every later one (the overlay sets each
+    /// break the data doesn't reach past: <c>if (length &lt;= offset) state |= Break_j</c>). Mutagen's class reader
+    /// sets only the i-th and stops; the two agree where an object has one break. Until 2.6.4 this gave the class
+    /// reader's single member, so the bytes said ["Break0"] where the record through Mutagen says ["Break0","Break1"].
+    /// </summary>
+    internal static string BreaksFrom(int i, int count) =>
+        string.Join(", ", Enumerable.Range(i, Math.Max(1, count - i)).Select(j => "Break" + j.ToString(CultureInfo.InvariantCulture)));
+
     void GiveState(string path, DerivedState d, int length)
     {
         if (_values == null) return;
         if (d.Breaks == null) { Unread(path, "a value Mutagen works out from where its data ends, after a field of no fixed size"); return; }
         for (int i = 0; i < d.Breaks.Length; i++)
-            if (length == d.Breaks[i]) { _values.Stated(path, d.Def, "Break" + i.ToString(CultureInfo.InvariantCulture)); return; }
+            if (length == d.Breaks[i]) { _values.Stated(path, d.Def, BreaksFrom(i, d.Breaks.Length)); return; }
         if (d.Breaks.Length == 0 || length > d.Breaks[^1]) { _values.Stated(path, d.Def, "0"); return; }
         Unread(path, "its data ends where Mutagen's reader has no version break");
     }

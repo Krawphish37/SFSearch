@@ -110,6 +110,7 @@ public sealed partial class QueryEngine : IDisposable
         _schemaDb = Path.GetFullPath(options.SchemaDbPath ?? Path.Combine(AppContext.BaseDirectory, "schema.db"));
         if (!File.Exists(_schemaDb)) throw new QueryException($"there is no schema at {_schemaDb}", "build SFSearch.SchemaGen first");
         _recordLanguage = records.Sessions.Language.ToString();
+        ScratchFile.SchemaStamp(_schema.Model.Meta);
         Views = new ViewBuilder(_schema);
         _reader = new RecordReader(records, options.Threads, options.DirectReaders, c => Functions.RegisterPure(c, Languages.Name(options.Language)));
         GuardScratch();

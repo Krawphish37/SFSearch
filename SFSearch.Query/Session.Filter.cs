@@ -33,8 +33,8 @@ public sealed partial class QueryEngine
         {
             var plans = new Dictionary<string, (List<object>, List<string>)>(StringComparer.OrdinalIgnoreCase);
             var typed = views.Where(v => !v.IsList).Distinct().ToList();
-            var columns = typed.SelectMany(v => reads.TryGetValue(v.Name, out var r) ? r : Enumerable.Empty<string>())
-                .Where(c => !NotFields.Contains(c) && !c.Equals("Json", StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var columns = typed.SelectMany(v => (reads.TryGetValue(v.Name, out var r) ? r : Enumerable.Empty<string>()).Where(c => IsField(v, c)))
+                .Where(c => !c.Equals("Json", StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             foreach (string col in columns)
             {
                 if (ColumnLiterals(toks, col, numbers: true) is not { Count: > 0 } literals) continue;

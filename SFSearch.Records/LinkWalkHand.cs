@@ -188,6 +188,20 @@ internal sealed partial class ItemLocator
             foreach (var f in Groups(kind, null))
                 if (!names.Contains(f.Name) && f.Main.Kind != "CustomLogic" && !NoBytes(f.Main))
                     Unread(PathOf(named, f.Name), "Mutagen's hand-read layout doesn't name it");
+            // The object's Versioning (which version break its data ended at) where the layout doesn't state it and the
+            // object is one whole subrecord (Sub field=): by the subrecord's length, as the generated reader sets it
+            // when it stops at a break (GAPS S227). Before this it read as the default, no break, also where the data
+            // ended at one.
+            foreach (var d in DerivedStates(_m, kind))
+            {
+                if (d.Sig != null || names.Contains(d.Def.Name)) continue;
+                foreach (var (si, sa) in hand.SubAt)
+                    if (sa.Path == q && sa.Element.Attribute("field") != null && si >= 0 && si < _raw.Subrecords.Count)
+                    {
+                        GiveState(PathOf(named, d.Def.Name), d, _raw.Subrecords[si].Length);
+                        break;
+                    }
+            }
         }
         // The values; a text with its length before it at the place Mutagen notes it, the length's bytes included
         foreach (var vp in Under(_handValues, at))

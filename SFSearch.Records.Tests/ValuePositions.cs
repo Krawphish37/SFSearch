@@ -46,7 +46,10 @@ static partial class ValuePositions
         // The types a hand-read layout of their own lays out or cuts, and those with a component or VMAD layout's values
         var sigs = m.HandLayouts.Where(h => h.Kind == "Record" && h.Sig is not ("TES4" or "CELL" or "NAVI")).Select(h => h.Sig!).ToHashSet(StringComparer.Ordinal);
         sigs.UnionWith(new[] { "REFR", "SFTR", "STAT", "ACTI", "CONT", "FURN", "MISC", "INFO", "DOOR" });
-        foreach (var plugin in new[] { "Starfield.esm", "kgcdoom.esm", "sfta01.esm", "darkstar.esm" })
+        // (darkstar.esm is a mod: read where it is installed, 2026-12-19; the test failed on a Data folder without it)
+        var plugins = new[] { "Starfield.esm", "kgcdoom.esm", "sfta01.esm", "darkstar.esm" }.Where(n => ctx.DataIndex.Plugin(n) != null).ToArray();
+        if (!plugins.Contains("Starfield.esm")) throw new TestFailed("Starfield.esm isn't in Data");
+        foreach (var plugin in plugins)
         {
             e.Sessions.Use(plugin);
             var p = ctx.DataIndex.Plugin(plugin);
@@ -124,7 +127,7 @@ static partial class ValuePositions
         var list = problems.OrderBy(x => x, StringComparer.Ordinal).ToList();
         ctx.WriteReport("value-positions.txt", list.Prepend($"{list.Count} differences").Concat(perType.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key}: {k.Value.Values} values, {k.Value.Laid} from hand-read layouts")));
         Ctx.Check(list.Count == 0, $"{list.Count} differences between the byte value walk and Mutagen's value positions: {string.Join(" | ", list.Take(20))}");
-        return $"{records:N0} records of {perType.Count} types (Starfield.esm, kgcdoom.esm, sfta01.esm, darkstar.esm): {values:N0} values the walk placed ({laid:N0} from Mutagen's hand-read layouts), each where Mutagen's reader read it; of Mutagen's {mutagen:N0} values, every one the walk places was placed, {unreadByWalk:N0} under parts it says it doesn't read; {unnoted:N0} entries of lists whose entries Mutagen's positions don't note (S186) equal to Mutagen's object; {handRead:N0} values Mutagen's hand-written code reads whole, at exactly the bytes it noted (a perk activity's text, S217)";
+        return $"{records:N0} records of {perType.Count} types ({string.Join(", ", plugins)}): {values:N0} values the walk placed ({laid:N0} from Mutagen's hand-read layouts), each where Mutagen's reader read it; of Mutagen's {mutagen:N0} values, every one the walk places was placed, {unreadByWalk:N0} under parts it says it doesn't read; {unnoted:N0} entries of lists whose entries Mutagen's positions don't note (S186) equal to Mutagen's object; {handRead:N0} values Mutagen's hand-written code reads whole, at exactly the bytes it noted (a perk activity's text, S217)";
     }
 
     /// <summary>Whether Mutagen's object holds, at a path of list entries, the number the bytes store (a float by its bits).</summary>

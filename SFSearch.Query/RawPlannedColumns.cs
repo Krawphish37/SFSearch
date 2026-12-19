@@ -133,7 +133,8 @@ sealed partial class RawColumn
                         afterSlots[q] = Where(s => Unmarked(s.Path) == next && s.Kind is not ("Kind" or "Null" or "Const"));
                         // (a field in a Case of a kind isn't there for another reason than the data's end)
                         if (afterSlots[q].Length == 0 || afterSlots[q].Any(k => slots[k].Path.Contains('{'))) return null;
-                        if (!Enum.TryParse(et, "Break" + q.ToString(System.Globalization.CultureInfo.InvariantCulture), out object? member) || member == null) return null;
+                        // (that break's member and every later one, as Mutagen's overlay holds it: LinkByteWalker.BreaksFrom)
+                        if (!Enum.TryParse(et, LinkByteWalker.BreaksFrom(q, after.Count), out object? member) || member == null) return null;
                         long number = Convert.ToInt64(member, System.Globalization.CultureInfo.InvariantCulture);
                         values[q] = new byte[width];
                         for (int i = 0; i < width; i++) values[q][i] = (byte)(number >> (8 * i));
@@ -152,6 +153,9 @@ sealed partial class RawColumn
                     case "Const":
                     {
                         // No bytes of its own: the value it says, as the bytes of the field's width
+                        // (stated with one value in one place of the layout and another elsewhere, a Case each: which one
+                        // holds depends on the record, and this reader keeps one value for all: left to the walk)
+                        if (vals.Any(k => slots[k].Value != first.Value)) return null;
                         size = et != null ? System.Runtime.InteropServices.Marshal.SizeOf(Enum.GetUnderlyingType(et)) : def.Size ?? 0;
                         if (size is not (1 or 2 or 4 or 8)) return null;
                         long n;

@@ -137,6 +137,10 @@ public sealed partial class QueryEngine
             if (v.Lists.Count == 1 && v.Lists[0].Kind == "Flags" && v.Columns.All(c => c.Subrecord == null)
                 && RawList.For(v, v.Columns.Select(c => c.Name).ToList(), _e._schema, _e.Views.Catalog(v.Root).Typed) != null)
                 return new HashSet<string>(StringComparer.Ordinal);
+            // A list Mutagen keeps at a fixed count has its entries in a record without its subrecords (a weather's 32
+            // cloud layers, at their defaults): no subrecord narrows it, every record is read (S228)
+            if (RawList.For(v, Array.Empty<string>(), _e._schema, _e.Views.Catalog(v.Root).Typed) is { Walks: true, KeepsFixedCount: true })
+                return new HashSet<string>(StringComparer.Ordinal);
             var subs = new HashSet<string>(StringComparer.Ordinal);
             foreach (var c in v.Columns)
             {
@@ -247,7 +251,7 @@ public sealed partial class QueryEngine
             string where = loads.Count == 1 ? loads[0].Plugin.Name : $"{loads.Count:N0} plugins";
             var names = lists.Select(l => l.View.Name).ToList();
             bool fromJson = reads.Any(x => x.Direct == null), fromBytes = reads.Count > 0 && reads.All(x => x.Bytes);
-            string how = (subs.Count == 0 ? $"{string.Join(", ", names)}: every one of the {stepped:N0} {label} records of {where} holds it (its record header's flags), "
+            string how = (subs.Count == 0 ? $"{string.Join(", ", names)}: every one of the {stepped:N0} {label} records of {where} holds it ({(lists.Any(l => l.View.Lists.Count == 1 && l.View.Lists[0].Kind == "Flags") ? "its record header's flags" : "a list Mutagen keeps at a fixed count")}), "
                 : $"{string.Join(", ", names)}: {held:N0} of the {stepped:N0} {label} records of {where} hold its subrecord{(subs.Count == 1 ? "" : "s")} ({string.Join(", ", subs.OrderBy(s => s, StringComparer.Ordinal))}), "
                 + $"found by stepping through their bytes in {Took(ms / 1000)}; only those were read, ")
                 + (reads.Count == 0 ? "" : fromJson ? "the list's rows taken out of each record's JSON (a column asked for comes from the JSON), one record at a time" : fromBytes ? "the named columns from the records' own bytes" : "the named columns straight from the records")

@@ -53,11 +53,17 @@ sealed partial class RawList
     readonly ConcurrentDictionary<(int Column, string Kind), WalkColumn?> _plans = new();
     /// <summary>The subrecords one of which a record must hold to hold an entry (null: not known, every record is walked).</summary>
     uint[]? _entrySigs;
+    /// <summary>The list is an array Mutagen always keeps at a fixed count (the schema's "always N items", not nullable:
+    /// a weather's 32 cloud layers): a record without the list's subrecords has its entries all the same, at Mutagen's
+    /// defaults, and one whose bytes give fewer has the rest so. Those the bytes can't give: Mutagen says them (S228).</summary>
+    bool _alwaysItems;
+    int _alwaysCount;
+    public bool KeepsFixedCount => _alwaysItems;
     /// <summary>The list is read by the value walk.</summary>
     public bool Walks => _shape == Shape.Walk;
     /// <summary>For a walked list: the subrecords one of which a record holds when it holds an entry (the list's, its
     /// entries', their fields', counters and markers); null when not known.</summary>
-    public IReadOnlyCollection<string>? EntrySubrecords => _entrySigs?.Select(x => System.Text.Encoding.ASCII.GetString(BitConverter.GetBytes(x))).ToArray();
+    public IReadOnlyCollection<string>? EntrySubrecords => _alwaysItems ? null : _entrySigs?.Select(x => System.Text.Encoding.ASCII.GetString(BitConverter.GetBytes(x))).ToArray();
 
     /// <summary>The value paths' ends the columns read (see Found.Keep).</summary>
     string[]? _keep;
@@ -123,6 +129,9 @@ sealed partial class RawList
         {
             _fields = LinkByteWalker.FieldsOf(schema, type), _listPlain = listPlain, _first = v.Lists[0].Path + "[",
             _levelPaths = v.Lists.Select(l => l.Path).ToArray(), _levels = v.Lists.Count,
+            _alwaysItems = schema.Model.Expand(type).Any(r => r.PlainPath == listField && !r.Def.Nullable && r.Def.Note != null && AlwaysItems.IsMatch(r.Def.Note)),
+            _alwaysCount = schema.Model.Expand(type).Where(r => r.PlainPath == listField && !r.Def.Nullable && r.Def.Note != null).Select(r => AlwaysItems.Match(r.Def.Note!)).Where(x => x.Success)
+                .Select(x => int.Parse(x.Groups[1].Value, CultureInfo.InvariantCulture)).FirstOrDefault(),
             _specs = specs, _colPlain = plain, _colVarying = plain.Where((_, i) => specs[i].ShapeVaries).ToArray(), _schema = schema, _entrySigs = sigs.Count == 0 ? null : sigs.ToArray(),
             _keep = specs.Where(c => c.Kind != "ObjectType" && c.RelPath is { Length: > 0 }).Select(c => "]." + c.RelPath).Distinct().ToArray(),
             _guardObjects = specs.Any(c => c.GuardOmittable && c.NullGuard != null)
@@ -253,7 +262,13 @@ sealed partial class RawList
     {
         left = default;
         // A record with none of the subrecords an entry is read from has no entry
-        if (_entrySigs != null && !HoldsAny(data, _entrySigs)) return true;
+        if (_entrySigs != null && !HoldsAny(data, _entrySigs))
+        {
+            // (an array Mutagen always keeps at its fixed count has its entries, at their defaults, without a subrecord:
+            // Mutagen says them)
+            if (_alwaysItems) { left = new WalkLeft(null, "a list Mutagen keeps at a fixed count, and none of its subrecords is in the record", null, null, false); return false; }
+            return true;
+        }
         var raw = RawRecord.FromInflated(head, data);
         var walker = t_walker;
         if (walker == null || walker.Schema != _schema) t_walker = walker = new LinkByteWalker(_schema!);
@@ -280,6 +295,7 @@ sealed partial class RawList
         }
         foreach (var k in found.Objects.Keys) Consider(k);
         foreach (var k in found.Values.Keys) Consider(k);
+        if (_alwaysItems && _levels == 1 && entries.Count != _alwaysCount) { left = new WalkLeft(null, "a list Mutagen keeps at a fixed count, and the bytes give another number of entries", null, null, false); return false; }
         entries.Sort((a, b) =>
         {
             for (int i = 0; i < a.Idx.Length; i++) { int c = a.Idx[i].CompareTo(b.Idx[i]); if (c != 0) return c; }
